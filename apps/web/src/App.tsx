@@ -1,3 +1,4 @@
+import { Agentation } from 'agentation';
 import {
   RouterProvider,
   createRootRoute,
@@ -65,5 +66,10 @@ declare module '@tanstack/react-router' {
 }
 
 export function App() {
-  return <RouterProvider router={router} />;
+  return (
+    <>
+      <RouterProvider router={router} />
+      {import.meta.env.MODE === 'development' && <Agentation endpoint="http://localhost:4747" />}
+    </>
+  );
 }

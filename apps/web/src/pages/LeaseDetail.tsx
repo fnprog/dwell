@@ -1,12 +1,22 @@
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { allocateByWeight, findLeaseFlags, summarizeUnit, todayLocal } from '@subrent/shared';
 import { useState } from 'react';
+import { Check, Clock, Pencil } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { cn } from '@/lib/utils';
 import { UnitForm } from '../components/UnitForm';
-import { BackLink, Chip, Empty, FormError, Loading, confirmDelete, useAction } from '../components/ui';
-import { Icon } from '../components/Icon';
+import { BackLink, Empty, FormError, PageHeader, confirmDelete, useAction } from '../components/ui';
 import { cedi, fmtDate, money, periodLabel, plural, relativeDays } from '../data/format';
 import { useLandlords, useLeases, useScheduleEntries, useSites, useTenancies, useTenants, useUnits } from '../data/hooks';
 import { actions } from '../sync';
+
+const SECTION_HEAD = 'mb-4 flex items-baseline justify-between gap-3';
+const SECTION_TITLE = 'font-display text-[30px] font-bold tracking-[-0.025em] max-[900px]:text-[25px]';
+const ROOM_GRID = 'grid grid-cols-[repeat(auto-fill,minmax(270px,1fr))] gap-4 max-[900px]:grid-cols-1';
+const MONEY_ROW = 'grid grid-cols-[repeat(auto-fit,minmax(110px,1fr))] gap-4 max-[900px]:gap-3';
+const STEP = 'relative flex flex-col pb-5 pl-7 before:absolute before:top-2 before:bottom-[-4px] before:left-[5px] before:w-0.5 before:bg-[#cfc9b8] before:content-[""] last:before:hidden after:absolute after:top-1.5 after:left-0 after:size-3 after:rounded-full after:bg-bink after:content-[""]';
 
 export function LeaseDetail() {
   const { leaseId } = useParams({ strict: false }) as { leaseId: string };
@@ -21,7 +31,9 @@ export function LeaseDetail() {
   const [addingRoom, setAddingRoom] = useState(false);
   const { error, run } = useAction();
 
-  if (!leases || !sites || !landlords || !units || !tenancies || !tenants || !entries) return <Loading />;
+  if (!leases || !sites || !landlords || !units || !tenancies || !tenants || !entries) {
+    return <p className="p-4 text-sm text-mu">Loading…</p>;
+  }
   const lease = leases.find((l) => l.id === leaseId);
   if (!lease) {
     return (
@@ -49,92 +61,107 @@ export function LeaseDetail() {
   const occupied = rooms.filter((room) => summarizeUnit(room, lease, tenancies, today).state === 'occupied').length;
 
   return (
-    <>
-      <header className="page-header">
-        <div className="page-heading">
-          <Link to="/sites/$siteId" params={{ siteId: lease.siteId }} className="back-link">
-            <Icon name="chevronLeft" size={16} /> {site?.name ?? 'Site'}
+    <div className="flex flex-col gap-11 font-sans text-tx max-[900px]:gap-[26px]">
+      <PageHeader
+        back={
+          <Link to="/sites/$siteId" params={{ siteId: lease.siteId }} className="inline-flex items-center gap-1.5 text-sm font-medium text-mu no-underline transition-[color,gap] hover:gap-[9px] hover:text-tx">
+            ← {site?.name ?? 'Site'}
           </Link>
-          <h1 className="page-title">{landlord?.name ?? 'Landlord'}'s lease</h1>
-          <p className="page-subtitle">{site?.name} · {fmtDate(lease.startDate)} to {fmtDate(lease.endDate)}</p>
-        </div>
-        <div className="page-actions">
-          <Link to="/leases/$leaseId/edit" params={{ leaseId }} className="btn">
-            <Icon name="edit" size={17} /> Edit
+        }
+        title={`${landlord?.name ?? 'Landlord'}'s lease`}
+        subtitle={`${site?.name} · ${fmtDate(lease.startDate)} to ${fmtDate(lease.endDate)}`}
+        action={
+          <Link to="/leases/$leaseId/edit" params={{ leaseId }} className={buttonVariants()}>
+            <Pencil className="size-[17px]" strokeWidth={1.8} /> Edit
           </Link>
-        </div>
-      </header>
+        }
+      />
 
-      <section className="lease-hero">
-        <div className="card" style={{ padding: 32, display: 'flex', flexDirection: 'column', gap: 20 }}>
-          <div className="row-between">
-            <span className={`pill ${ended ? 'bad' : notStarted ? 'warn' : 'ok'}`}>{ended ? 'Ended' : notStarted ? 'Upcoming' : 'Active'}</span>
-            <span className="mu small">{relativeDays(lease.endDate, today)}</span>
+      <section className="grid grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] gap-6 max-[900px]:grid-cols-1">
+        <Card className="flex flex-col gap-5 p-8">
+          <div className="flex items-center justify-between gap-3.5">
+            <Badge tone={ended ? 'bad' : notStarted ? 'warn' : 'ok'}>
+              {ended ? 'Ended' : notStarted ? 'Upcoming' : 'Active'}
+            </Badge>
+            <span className="text-[13px] text-mu">{relativeDays(lease.endDate, today)}</span>
           </div>
-          <span className="d n" style={{ fontSize: 'clamp(44px, 5vw, 72px)', fontWeight: 800, lineHeight: 1 }}>
+          <span className="font-display text-[clamp(44px,5vw,72px)] leading-none font-extrabold tabular-nums">
             {cedi(lease.rentAmount)}
           </span>
-          <span className="mu">every {periodLabel(lease.periodMonths)} · about {cedi(monthlyCost)} a month</span>
-          <div className="site-money-row">
-            <span><span className="mu">Rooms let</span><b className="d n">{occupied} of {rooms.length}</b></span>
-            <span><span className="mu">Advance</span><b className="d n">{cedi(lease.advancePaid)}</b></span>
-            <span><span className="mu">Deposit</span><b className="d n">{cedi(lease.depositPaid)}</b></span>
+          <span className="text-mu">every {periodLabel(lease.periodMonths)} · about {cedi(monthlyCost)} a month</span>
+          <div className={MONEY_ROW}>
+            <span className="flex min-w-0 flex-col gap-0.5">
+              <span className="text-mu">Rooms let</span>
+              <b className="font-display text-[21px] leading-[1.15] font-extrabold tabular-nums">{occupied} of {rooms.length}</b>
+            </span>
+            <span className="flex min-w-0 flex-col gap-0.5">
+              <span className="text-mu">Advance</span>
+              <b className="font-display text-[21px] leading-[1.15] font-extrabold tabular-nums">{cedi(lease.advancePaid)}</b>
+            </span>
+            <span className="flex min-w-0 flex-col gap-0.5">
+              <span className="text-mu">Deposit</span>
+              <b className="font-display text-[21px] leading-[1.15] font-extrabold tabular-nums">{cedi(lease.depositPaid)}</b>
+            </span>
           </div>
-          {lease.notes && <p className="mu small">{lease.notes}</p>}
-        </div>
-        <div className="bone" style={{ padding: 28, display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <span className="eyebrow">Next rent to the landlord</span>
-          <span className="d" style={{ fontSize: 38, fontWeight: 800, lineHeight: 1.05 }}>
+          {lease.notes && <p className="text-[13px] text-mu">{lease.notes}</p>}
+        </Card>
+        <div className="flex flex-col gap-3.5 rounded-[28px] bg-bone p-7 text-bink">
+          <span className="text-xs font-semibold tracking-[0.01em] text-bmu">Next rent to the landlord</span>
+          <span className="font-display text-[38px] leading-[1.05] font-extrabold">
             {nextDue ? fmtDate(nextDue.dueDate) : 'No payment due'}
           </span>
-          <span style={{ color: 'var(--bmu)' }}>
+          <span className="text-bmu">
             {nextDue ? `${cedi(nextDue.amountDue)} · ${relativeDays(nextDue.dueDate, today)}` : 'Every rent period is settled.'}
           </span>
-          <div className="timeline" style={{ marginTop: 12 }}>
-            <div className="step"><span style={{ fontWeight: 700 }}>{fmtDate(lease.startDate)}</span><span style={{ color: 'var(--bmu)' }}>Lease starts</span></div>
-            <div className="step next"><span style={{ fontWeight: 700 }}>{fmtDate(lease.endDate)}</span><span style={{ color: 'var(--bmu)' }}>Lease ends</span></div>
+          <div className="mt-3 flex flex-col">
+            <div className={STEP}>
+              <span className="font-bold">{fmtDate(lease.startDate)}</span>
+              <span className="text-bmu">Lease starts</span>
+            </div>
+            <div className={cn(STEP, 'after:bg-gold after:shadow-[0_0_0_4px_#ffe2a1]')}>
+              <span className="font-bold">{fmtDate(lease.endDate)}</span>
+              <span className="text-bmu">Lease ends</span>
+            </div>
           </div>
-          <div className="row wrap" style={{ marginTop: 'auto' }}>
-            <button className="btn k" onClick={() => setAddingRoom((open) => !open)}>
+          <div className="mt-auto flex flex-wrap gap-3.5">
+            <Button variant="dark" onClick={() => setAddingRoom((open) => !open)}>
               {addingRoom ? 'Close' : 'Add room'}
-            </button>
-            <Link to="/sites/$siteId" params={{ siteId: lease.siteId }} className="btn o">Open site</Link>
+            </Button>
+            <Link to="/sites/$siteId" params={{ siteId: lease.siteId }} className={buttonVariants({ variant: 'bone' })}>
+              Open site
+            </Link>
           </div>
         </div>
       </section>
 
-      {addingRoom && (
-        <div className="card" style={{ padding: 24 }}>
-          <UnitForm leaseId={lease.id} onDone={() => setAddingRoom(false)} />
-        </div>
-      )}
+      {addingRoom && <UnitForm leaseId={lease.id} onDone={() => setAddingRoom(false)} />}
 
       {flags.length > 0 && (
-        <div className="card attention" style={{ padding: 22 }}>
+        <Card className="border-[#5c2b2e] p-[22px]">
           <strong>Heads up:</strong>{' '}
           {plural(flags.length, 'tenancy', 'tenancies')} {flags.length === 1 ? 'runs' : 'run'} past the end of this lease. Renew with the landlord or shorten the tenancy.
-        </div>
+        </Card>
       )}
 
       <section>
-        <div className="section-head">
-          <h2>Rooms</h2>
+        <div className={SECTION_HEAD}>
+          <h2 className={SECTION_TITLE}>Rooms</h2>
         </div>
         {rooms.length === 0 ? (
-          <div className="empty-card">
-            <b className="d" style={{ fontSize: 24, color: 'var(--tx)' }}>No rooms yet</b>
+          <div className="flex flex-col items-center gap-3 rounded-[28px] border-[1.5px] border-dashed border-ln px-6 py-11 text-center text-mu">
+            <b className="font-display text-[24px] text-tx">No rooms yet</b>
             <span>Add the rooms you sublet under this lease. A whole house can be one room.</span>
           </div>
         ) : (
           <>
-            <p className="mu small" style={{ marginBottom: 14 }}>
+            <p className="mb-3.5 text-[13px] text-mu">
               {rooms.length === 1
                 ? `This room carries the whole ${money(lease.rentAmount)} you pay per period.`
                 : equal
                   ? `The landlord's ${money(lease.rentAmount)} per period is split equally across ${rooms.length} rooms.`
                   : `The landlord's ${money(lease.rentAmount)} per period is split across ${rooms.length} rooms by each room's share.`}
             </p>
-            <div className="room-grid">
+            <div className={ROOM_GRID}>
               {rooms.map((room, index) => {
                 const summary = summarizeUnit(room, lease, tenancies, today);
                 const tenancy = summary.currentTenancyId ? tenancyById.get(summary.currentTenancyId) : undefined;
@@ -144,16 +171,19 @@ export function LeaseDetail() {
                     key={room.id}
                     to="/units/$unitId"
                     params={{ unitId: room.id }}
-                    className={`room-card ${summary.state === 'occupied' ? 'let' : ''}`}
+                    className={cn(
+                      'flex min-h-[188px] flex-col gap-2.5 rounded-[24px] border border-ln p-[22px] transition-[transform,border-color] duration-250 ease-[var(--ease)] hover:-translate-y-[3px] hover:border-[#4b473d]',
+                      summary.state === 'occupied' ? 'bg-[linear-gradient(150deg,#1d1b16,#171612)]' : 'bg-s1',
+                    )}
                     aria-label={`${room.name}${tenant ? `, ${tenant.name}` : ''}`}
                   >
-                    <span className="row-between">
-                      <span className="room-card-name d">{room.name}</span>
-                      <Chip tone={summary.state === 'occupied' ? 'ok' : summary.state === 'vacant' ? 'warn' : 'plain'}>
+                    <span className="flex items-center justify-between gap-3.5">
+                      <span className="font-display text-[28px] leading-none font-extrabold">{room.name}</span>
+                      <Badge tone={summary.state === 'occupied' ? 'ok' : summary.state === 'vacant' ? 'warn' : 'default'}>
                         {summary.state === 'occupied' ? 'Let' : summary.state === 'vacant' ? 'Vacant' : summary.state === 'off_market' ? 'Off' : 'Soon'}
-                      </Chip>
+                      </Badge>
                     </span>
-                    <span className="room-card-person">
+                    <span className="text-[13px] text-mu">
                       {summary.state === 'occupied'
                         ? `${tenant?.name ?? 'Tenant'} · ${money(tenancy?.rentAmount ?? 0)} per ${periodLabel(tenancy?.periodMonths ?? 1)}`
                         : summary.state === 'vacant'
@@ -164,7 +194,9 @@ export function LeaseDetail() {
                             ? 'Off the market'
                             : 'Lease not started'}
                     </span>
-                    <span className="room-card-foot">Your cost: {money(shares[index] ?? 0)} per {periodLabel(lease.periodMonths)}</span>
+                    <span className="border-t border-ln pt-2.5 text-xs text-mu">
+                      Your cost: {money(shares[index] ?? 0)} per {periodLabel(lease.periodMonths)}
+                    </span>
                   </Link>
                 );
               })}
@@ -174,33 +206,48 @@ export function LeaseDetail() {
       </section>
 
       <section>
-        <div className="section-head"><h2>Rent you owe the landlord</h2></div>
+        <div className={SECTION_HEAD}>
+          <h2 className={SECTION_TITLE}>Rent you owe the landlord</h2>
+        </div>
         {schedule.length === 0 ? (
           <Empty>No payments scheduled.</Empty>
         ) : (
-          <div className="card" style={{ padding: 8 }}>
+          <Card className="p-2">
             {schedule.map((entry, index) => (
-              <div key={entry.id} className="row-between" style={{ padding: '14px 16px', borderTop: index === 0 ? 0 : '1px solid var(--ln)' }}>
-                <span style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                  <span className={`ico sm ${entry.dueDate < today ? 'done' : ''}`} style={{ background: entry.dueDate < today ? 'var(--mint)' : 'var(--s2)', color: entry.dueDate < today ? 'var(--ink)' : 'var(--tx)' }}>
-                    <Icon name={entry.dueDate < today ? 'check' : 'clock'} size={18} />
+              <div
+                key={entry.id}
+                className={cn('flex items-center justify-between gap-3.5 px-4 py-3.5', index > 0 && 'border-t border-ln')}
+              >
+                <span className="flex items-center gap-3">
+                  <span
+                    className="flex size-9 items-center justify-center rounded-xl"
+                    style={{
+                      background: entry.dueDate < today ? 'var(--mint)' : 'var(--s2)',
+                      color: entry.dueDate < today ? 'var(--ink)' : 'var(--tx)',
+                    }}
+                  >
+                    {entry.dueDate < today ? (
+                      <Check className="size-[18px]" strokeWidth={1.8} />
+                    ) : (
+                      <Clock className="size-[18px]" strokeWidth={1.8} />
+                    )}
                   </span>
-                  <span style={{ display: 'flex', flexDirection: 'column' }}>
+                  <span className="flex flex-col">
                     <b>{fmtDate(entry.dueDate)}</b>
-                    <span className="mu small">{relativeDays(entry.dueDate, today)}</span>
+                    <span className="text-[13px] text-mu">{relativeDays(entry.dueDate, today)}</span>
                   </span>
                 </span>
-                <b className="n">{money(entry.amountDue)}</b>
+                <b className="tabular-nums">{money(entry.amountDue)}</b>
               </div>
             ))}
-          </div>
+          </Card>
         )}
       </section>
 
       <FormError message={error} />
-      <button
-        className="btn danger"
-        style={{ alignSelf: 'flex-start' }}
+      <Button
+        variant="danger"
+        className="self-start"
         onClick={async () => {
           if (!confirmDelete('this lease')) return;
           const done = await run(async () => {
@@ -211,7 +258,7 @@ export function LeaseDetail() {
         }}
       >
         Delete lease
-      </button>
-    </>
+      </Button>
+    </div>
   );
 }

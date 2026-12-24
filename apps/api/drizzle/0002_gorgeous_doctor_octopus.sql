@@ -1,0 +1,1 @@
+ALTER TABLE "sites" ADD COLUMN "photo_file_key" text;

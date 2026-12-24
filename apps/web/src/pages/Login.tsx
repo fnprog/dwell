@@ -1,4 +1,7 @@
 import { useState, type FormEvent } from 'react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Field } from '../components/ui';
 import { signIn } from '../sync';
 import { Logo, LogoWatermark } from '../components/Icon';
 
@@ -23,27 +26,36 @@ export function Login() {
   }
 
   return (
-    <div className="login-shell">
-      <div className="login-left">
-        <a href="/" className="brand" style={{ padding: 0 }}>
+    <div className="grid min-h-dvh grid-cols-2 bg-bg font-sans text-tx max-[640px]:grid-cols-1">
+      <div className="mx-auto flex min-h-dvh w-full max-w-[620px] flex-col gap-[26px] px-[clamp(28px,7vw,104px)] py-14 max-[640px]:justify-center max-[640px]:px-5 max-[640px]:py-8">
+        <a href="/" className="flex min-h-11 items-center gap-3">
           <Logo width={34} height={38} />
-          <span className="brand-name">Dwell</span>
+          <span className="font-display text-[30px] font-extrabold tracking-[-0.04em] text-tx">Dwell</span>
         </a>
 
-        <div className="stack" style={{ gap: 10, marginTop: 'auto' }}>
-          <span className="eyebrow" style={{ color: 'var(--gold)' }}>Subrent Manager · Ghana</span>
-          <h1 className="login-title">Welcome<br />back.</h1>
-          <p className="mu">Your rooms, your money, and every date that matters — one quiet place.</p>
+        <div className="mt-auto flex flex-col gap-2.5">
+          <span className="text-xs font-semibold tracking-[0.01em] text-gold">Subrent Manager · Ghana</span>
+          <h1 className="font-display text-[clamp(40px,4vw,58px)] leading-none font-extrabold tracking-[-0.04em]">
+            Welcome
+            <br />
+            back.
+          </h1>
+          <p className="text-mu">Your rooms, your money, and every date that matters — one quiet place.</p>
         </div>
 
-        <form className="login-form" onSubmit={submit}>
-          <label className="field">
-            <span>Email</span>
-            <input type="email" autoComplete="username" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" />
-          </label>
-          <label className="field">
-            <span>Password</span>
-            <input
+        <form className="flex max-w-[430px] flex-col gap-4" onSubmit={submit}>
+          <Field label="Email">
+            <Input
+              type="email"
+              autoComplete="username"
+              required
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              placeholder="you@example.com"
+            />
+          </Field>
+          <Field label="Password">
+            <Input
               type="password"
               autoComplete="current-password"
               required
@@ -51,18 +63,24 @@ export function Login() {
               onChange={(event) => setPassword(event.target.value)}
               placeholder="Your password"
             />
-          </label>
-          {error && <p className="error" role="alert">{error}</p>}
-          <button className="btn g wide" disabled={busy}>
+          </Field>
+          {error && (
+            <p className="text-sm text-coral" role="alert">
+              {error}
+            </p>
+          )}
+          <Button type="submit" variant="gold" size="lg" className="w-full" disabled={busy}>
             {busy ? 'Signing in…' : 'Sign in'}
-          </button>
-          <div className="login-links">
-            <span className="mu">New to Dwell? Ask your partner to create your account.</span>
-            <a href="mailto:hello@dwell.gh">Need a hand? hello@dwell.gh</a>
+          </Button>
+          <div className="flex flex-col gap-2.5 text-[13px]">
+            <span className="text-mu">New to Dwell? Ask your partner to create your account.</span>
+            <a href="mailto:hello@dwell.gh" className="font-semibold text-gold">
+              Need a hand? hello@dwell.gh
+            </a>
           </div>
         </form>
 
-        <div className="row wrap" style={{ marginTop: 'auto', color: 'var(--mu)', fontSize: 12 }}>
+        <div className="mt-auto flex flex-wrap items-center gap-3.5 text-xs text-mu">
           <span>Works offline</span>
           <span>·</span>
           <span>GHS</span>
@@ -71,13 +89,21 @@ export function Login() {
         </div>
       </div>
 
-      <div className="login-right">
-        <LogoWatermark className="big-mark" />
-        <div className="login-note">
-          <span className="b">Rent covered.<br />Rent due.<br />Nothing lost.</span>
-          <span style={{ display: 'block', marginTop: 8, fontSize: 13, fontWeight: 600 }}>Every cedi, one calm view.</span>
+      <div className="relative flex min-h-dvh flex-col justify-end overflow-hidden bg-gold p-12 text-ink max-[640px]:hidden">
+        <LogoWatermark className="absolute -top-[70px] -right-[60px] h-[440px] w-[440px] opacity-[0.58]" />
+        <div className="relative mb-[22px] -rotate-[3.5deg] self-start rounded-[18px] bg-bone px-5 py-4 text-bink shadow-[0_14px_30px_rgba(0,0,0,0.18)]">
+          <span className="font-display text-2xl leading-[1.05] font-extrabold">
+            Rent covered.
+            <br />
+            Rent due.
+            <br />
+            Nothing lost.
+          </span>
+          <span className="mt-2 block text-[13px] font-semibold">Every cedi, one calm view.</span>
         </div>
-        <p className="login-quote">A quieter way to run the rooms you rent.</p>
+        <p className="relative max-w-[640px] font-display text-[clamp(34px,3.2vw,48px)] leading-[1.08] font-extrabold tracking-[-0.035em]">
+          A quieter way to run the rooms you rent.
+        </p>
       </div>
     </div>
   );

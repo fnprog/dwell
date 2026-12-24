@@ -1,13 +1,26 @@
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { useMemo, useState } from 'react';
+import { ChevronRight, Phone, Plus, Search, Users } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { cn } from '@/lib/utils';
+import { BackLink, Empty, FormError, PageHeader, confirmDelete, useAction } from '../components/ui';
+import { useOverlay } from '../components/overlays';
 import { cedi, fmtDate, initials, periodLabel, plural } from '../data/format';
 import { useDwellData } from '../data/derive';
 import { useTenants } from '../data/hooks';
 import { isUnsynced } from '../data/types';
 import { actions } from '../sync';
-import { BackLink, confirmDelete, Empty, FormError, Loading, useAction } from '../components/ui';
-import { Icon } from '../components/Icon';
-import { useOverlay } from '../components/overlays';
+
+const FIELD = 'flex flex-col gap-1.5 text-[13px] font-bold';
+const PERSON_CARD =
+  'grid grid-cols-[64px_minmax(160px,1.5fr)_minmax(140px,1fr)_minmax(110px,0.7fr)_auto] items-center gap-4 border-t border-ln px-[22px] py-4 transition-colors first:border-t-0 hover:bg-s2 max-[900px]:grid-cols-[52px_minmax(0,1fr)_auto] max-[900px]:gap-3 max-[900px]:px-4 max-[900px]:py-3.5';
+const SECTION_HEAD = 'mb-4 flex items-baseline justify-between gap-3';
+const SECTION_TITLE = 'font-display text-[30px] font-bold tracking-[-0.025em] max-[900px]:text-[25px]';
 
 export function TenantsPage() {
   const data = useDwellData();
@@ -39,117 +52,142 @@ export function TenantsPage() {
     return !needle || landlord.name.toLowerCase().includes(needle) || (landlord.phone ?? '').includes(needle);
   });
 
-  if (!data || !tenants) return <Loading />;
+  if (!data || !tenants) return <p className="p-4 text-sm text-mu">Loading…</p>;
   const currentCount = people.filter((p) => p.room).length;
+  const tabChip = (active: boolean) =>
+    cn(
+      'min-h-10 px-4 text-[13px] font-semibold',
+      active ? 'border-[#4b473d] bg-s3 text-tx' : 'text-mu hover:border-[#4b473d] hover:text-tx',
+    );
 
   return (
-    <>
-      <header className="page-header">
-        <div className="page-heading">
-          <h1 className="page-title">People</h1>
-          <p className="page-subtitle">{currentCount} in a room · {plural(data.tenants.length - currentCount, 'person', 'people')} between stays</p>
-        </div>
-        <div className="page-actions">
-          <button className="btn g" onClick={() => openAdd('tenant')}>
-            <Icon name="peopleAdd" size={18} /> Add a person
-          </button>
-        </div>
-      </header>
+    <div className="flex flex-col gap-11 font-sans text-tx max-[900px]:gap-[26px]">
+      <PageHeader
+        title="People"
+        subtitle={`${currentCount} in a room · ${plural(data.tenants.length - currentCount, 'person', 'people')} between stays`}
+        action={
+          <Button variant="gold" onClick={() => openAdd('tenant')}>
+            <Users className="size-[18px]" strokeWidth={1.8} />
+            Add a person
+          </Button>
+        }
+      />
 
-      <div className="filter-row">
-        <label className="search-field">
-          <Icon name="search" size={17} />
-          <input
+      <div className="flex flex-wrap items-center justify-between gap-3.5 max-[900px]:flex-col max-[900px]:items-stretch">
+        <div className="relative w-[min(360px,100%)] max-[900px]:w-full">
+          <Search className="pointer-events-none absolute top-1/2 left-4 size-[17px] -translate-y-1/2 text-mu" strokeWidth={1.8} />
+          <Input
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Search by name or phone"
             aria-label="Search people"
+            className="h-[46px] rounded-full border-ln bg-s2 pr-4 pl-11 text-sm font-medium text-tx placeholder:text-mu focus-visible:border-gold"
           />
-        </label>
-        <div className="row wrap" style={{ gap: 8 }}>
-          <button className={`chip ${tab === 'tenants' ? 'on' : ''}`} onClick={() => setTab('tenants')}>Tenants</button>
-          <button className={`chip ${tab === 'landlords' ? 'on' : ''}`} onClick={() => setTab('landlords')}>Landlords</button>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button className={tabChip(tab === 'tenants')} onClick={() => setTab('tenants')}>Tenants</Button>
+          <Button className={tabChip(tab === 'landlords')} onClick={() => setTab('landlords')}>Landlords</Button>
         </div>
       </div>
 
       {tab === 'tenants' ? (
         filtered.length === 0 ? (
-          <div className="empty-card">
-            <Icon name="people" size={30} />
-            <b className="d" style={{ fontSize: 24, color: 'var(--tx)' }}>{data.tenants.length === 0 ? 'No tenants yet' : 'No one matches that'}</b>
+          <div className="flex flex-col items-center gap-3 rounded-[28px] border-[1.5px] border-dashed border-ln px-6 py-11 text-center text-mu">
+            <Users className="size-[30px]" strokeWidth={1.8} />
+            <b className="font-display text-[24px] text-tx">
+              {data.tenants.length === 0 ? 'No tenants yet' : 'No one matches that'}
+            </b>
             <span>{data.tenants.length === 0 ? 'Add the people who rent your rooms.' : 'Try another name or number.'}</span>
-            {data.tenants.length === 0 && <button className="btn g" onClick={() => openAdd('tenant')}>Add a tenant</button>}
+            {data.tenants.length === 0 && (
+              <Button variant="gold" onClick={() => openAdd('tenant')}>Add a tenant</Button>
+            )}
           </div>
         ) : (
-          <section className="people-grid" aria-label="People">
+          <section
+            className="flex flex-col gap-0.5 overflow-hidden rounded-[28px] border border-ln bg-s1 max-[900px]:rounded-[26px]"
+            aria-label="People"
+          >
             {filtered.map(({ tenant, room }) => (
               <Link
                 key={tenant.id}
                 to="/tenants/$tenantId"
                 params={{ tenantId: tenant.id }}
-                className="person-card"
+                className={PERSON_CARD}
               >
-                <span className="avatar lg">{initials(tenant.name).slice(0, 1)}</span>
-                <span className="person-main">
-                  <span className="d person-name">{tenant.name}</span>
-                  <span className="mu small">{tenant.phone ?? 'No phone saved'}</span>
+                <span className="flex size-[72px] shrink-0 items-center justify-center rounded-full bg-gold font-display text-[32px] font-extrabold text-ink max-[900px]:size-12 max-[900px]:text-xl">
+                  {initials(tenant.name).slice(0, 1)}
                 </span>
-                <span className="person-meta">
+                <span className="flex min-w-0 flex-col gap-px max-[900px]:col-start-2 max-[900px]:row-start-1">
+                  <span className="font-display text-[22px] leading-[1.15] font-extrabold">{tenant.name}</span>
+                  <span className="text-[13px] text-mu">{tenant.phone ?? 'No phone saved'}</span>
+                </span>
+                <span className="flex min-w-0 flex-col gap-px max-[900px]:col-start-2 max-[900px]:row-start-2 max-[900px]:flex-row max-[900px]:items-baseline max-[900px]:gap-1.5">
                   {room ? (
                     <>
                       <b>{room.unit.name}</b>
-                      <span className="mu small">{room.site.name}</span>
+                      <span className="text-[13px] text-mu">{room.site.name}</span>
                     </>
                   ) : (
-                    <span className="pill">Between stays</span>
+                    <Badge className="self-start">Between stays</Badge>
                   )}
                 </span>
-                <span className="person-money">
+                <span className="flex min-w-0 flex-col gap-px text-right max-[900px]:hidden">
                   {room ? (
                     <>
-                      <b className="n">{cedi(room.monthlyRent)}</b>
-                      <span className="mu small">a month</span>
+                      <b className="text-[17px] font-bold tabular-nums">{cedi(room.monthlyRent)}</b>
+                      <span className="text-[13px] text-mu">a month</span>
                     </>
                   ) : (
-                    <span className="mu small">No room</span>
+                    <span className="text-[13px] text-mu">No room</span>
                   )}
                 </span>
-                <span className="person-tail">
-                  {isUnsynced(tenant) && <span className="pill warn">Not synced</span>}
-                  <Icon name="chevronRight" size={18} className="mu" />
+                <span className="flex items-center gap-2.5 justify-self-end max-[900px]:col-start-3 max-[900px]:row-span-2 max-[900px]:row-start-1 max-[900px]:self-center">
+                  {isUnsynced(tenant) && <Badge tone="warn">Not synced</Badge>}
+                  <ChevronRight className="size-[18px] text-mu" strokeWidth={1.8} />
                 </span>
               </Link>
             ))}
           </section>
         )
       ) : landlords.length === 0 ? (
-        <div className="empty-card">
-          <b className="d" style={{ fontSize: 24, color: 'var(--tx)' }}>No landlords yet</b>
+        <div className="flex flex-col items-center gap-3 rounded-[28px] border-[1.5px] border-dashed border-ln px-6 py-11 text-center text-mu">
+          <b className="font-display text-[24px] text-tx">No landlords yet</b>
           <span>They appear when you add a lease.</span>
         </div>
       ) : (
-        <section className="people-grid" aria-label="Landlords">
+        <section
+          className="flex flex-col gap-0.5 overflow-hidden rounded-[28px] border border-ln bg-s1 max-[900px]:rounded-[26px]"
+          aria-label="Landlords"
+        >
           {landlords.map((landlord) => {
             const leases = data.leases.filter((lease) => lease.landlordId === landlord.id);
             return (
-              <div key={landlord.id} className="person-card">
-                <span className="avatar lg sky">{initials(landlord.name).slice(0, 1)}</span>
-                <span className="person-main">
-                  <span className="d person-name">{landlord.name}</span>
-                  <span className="mu small">{landlord.phone ?? 'No phone saved'}</span>
+              <div key={landlord.id} className={cn(PERSON_CARD, 'hover:bg-s2')}>
+                <span className="flex size-[72px] shrink-0 items-center justify-center rounded-full bg-sky font-display text-[32px] font-extrabold text-ink max-[900px]:size-12 max-[900px]:text-xl">
+                  {initials(landlord.name).slice(0, 1)}
                 </span>
-                <span className="person-meta">
+                <span className="flex min-w-0 flex-col gap-px max-[900px]:col-start-2 max-[900px]:row-start-1">
+                  <span className="font-display text-[22px] leading-[1.15] font-extrabold">{landlord.name}</span>
+                  <span className="text-[13px] text-mu">{landlord.phone ?? 'No phone saved'}</span>
+                </span>
+                <span className="flex min-w-0 flex-col gap-px max-[900px]:col-start-2 max-[900px]:row-start-2 max-[900px]:flex-row max-[900px]:items-baseline max-[900px]:gap-1.5">
                   <b>{plural(leases.length, 'lease')}</b>
-                  <span className="mu small">{leases[0] ? `Ends ${fmtDate(leases[0].endDate)}` : 'No lease'}</span>
+                  <span className="text-[13px] text-mu">
+                    {leases[0] ? `Ends ${fmtDate(leases[0].endDate)}` : 'No lease'}
+                  </span>
                 </span>
-                <span className="person-money">
-                  <b className="n">{leases[0] ? cedi(leases[0].rentAmount) : '—'}</b>
-                  <span className="mu small">{leases[0] ? `every ${periodLabel(leases[0].periodMonths)}` : ''}</span>
+                <span className="flex min-w-0 flex-col gap-px text-right max-[900px]:hidden">
+                  <b className="text-[17px] font-bold tabular-nums">{leases[0] ? cedi(leases[0].rentAmount) : '—'}</b>
+                  <span className="text-[13px] text-mu">
+                    {leases[0] ? `every ${periodLabel(leases[0].periodMonths)}` : ''}
+                  </span>
                 </span>
-                <span className="person-tail">
+                <span className="flex items-center gap-2.5 justify-self-end max-[900px]:col-start-3 max-[900px]:row-span-2 max-[900px]:row-start-1 max-[900px]:self-center">
                   {leases[0] && (
-                    <Link to="/leases/$leaseId" params={{ leaseId: leases[0].id }} className="pill sky">Lease</Link>
+                    <Link to="/leases/$leaseId" params={{ leaseId: leases[0].id }}>
+                      <Badge tone="sky">Lease</Badge>
+                    </Link>
                   )}
                 </span>
               </div>
@@ -157,7 +195,7 @@ export function TenantsPage() {
           })}
         </section>
       )}
-    </>
+    </div>
   );
 }
 
@@ -168,7 +206,7 @@ export function TenantDetail() {
   const [editing, setEditing] = useState(false);
   const { error, run } = useAction();
 
-  if (!data) return <Loading />;
+  if (!data) return <p className="p-4 text-sm text-mu">Loading…</p>;
   const tenant = data.tenants.find((t) => t.id === tenantId);
   if (!tenant) {
     return (
@@ -187,54 +225,82 @@ export function TenantDetail() {
   const landlord = room ? data.landlords.find((l) => l.id === room.lease.landlordId) : undefined;
 
   return (
-    <>
-      <header className="page-header">
-        <div className="page-heading">
-          <Link to="/tenants" className="back-link"><Icon name="chevronLeft" size={16} /> People</Link>
-          <h1 className="page-title">{tenant.name}</h1>
-          <p className="page-subtitle">{room ? `${room.unit.name} · ${room.site.name}` : 'Between stays'}</p>
-        </div>
-        <div className="page-actions">
-          {tenant.phone && (
-            <>
-              <a className="btn" href={`tel:${tenant.phone}`}><Icon name="message" size={17} /> Call</a>
-              <a className="btn" href={`https://wa.me/${tenant.phone.replace(/\D/g, '')}`} target="_blank" rel="noreferrer">WhatsApp</a>
-            </>
-          )}
-          <button className="btn" onClick={() => setEditing((open) => !open)}>{editing ? 'Close' : 'Edit'}</button>
-        </div>
-      </header>
+    <div className="flex flex-col gap-11 font-sans text-tx max-[900px]:gap-[26px]">
+      <PageHeader
+        back={<BackLink to="/tenants">People</BackLink>}
+        title={tenant.name}
+        subtitle={room ? `${room.unit.name} · ${room.site.name}` : 'Between stays'}
+        action={
+          <>
+            {tenant.phone && (
+              <>
+                <a className={buttonVariants()} href={`tel:${tenant.phone}`}>
+                  <Phone className="size-[17px]" strokeWidth={1.8} />
+                  Call
+                </a>
+                <a
+                  className={buttonVariants()}
+                  href={`https://wa.me/${tenant.phone.replace(/\D/g, '')}`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  WhatsApp
+                </a>
+              </>
+            )}
+            <Button onClick={() => setEditing((open) => !open)}>{editing ? 'Close' : 'Edit'}</Button>
+          </>
+        }
+      />
 
       {editing && <TenantEdit tenant={tenant} onDone={() => setEditing(false)} />}
 
-      <section className="profile-hero">
-        <div className="card" style={{ padding: 32, display: 'flex', gap: 20, alignItems: 'center', flexWrap: 'wrap' }}>
-          <span className="avatar" style={{ width: 96, height: 96, fontSize: 42 }}>{initials(tenant.name).slice(0, 1)}</span>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
-            <span className="d" style={{ fontSize: 32, fontWeight: 800, lineHeight: 1.05 }}>{tenant.name}</span>
-            <span className="mu">{tenant.phone ?? 'No phone saved'}</span>
+      <section className="grid grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] gap-6 max-[900px]:grid-cols-1">
+        <Card className="flex flex-wrap items-center gap-5 p-8">
+          <span className="flex size-24 shrink-0 items-center justify-center rounded-full bg-gold font-display text-[42px] font-extrabold text-ink">
+            {initials(tenant.name).slice(0, 1)}
+          </span>
+          <div className="flex min-w-0 flex-col gap-1">
+            <span className="font-display text-[32px] leading-[1.05] font-extrabold">{tenant.name}</span>
+            <span className="text-mu">{tenant.phone ?? 'No phone saved'}</span>
             {room && (
-              <Link to="/units/$unitId" params={{ unitId: room.unit.id }} className="pill ok" style={{ alignSelf: 'flex-start', marginTop: 6 }}>
-                {room.unit.name} · {room.site.name}
+              <Link
+                to="/units/$unitId"
+                params={{ unitId: room.unit.id }}
+                className="mt-1.5 self-start"
+              >
+                <Badge tone="ok">{room.unit.name} · {room.site.name}</Badge>
               </Link>
             )}
           </div>
-          <div style={{ marginLeft: 'auto', display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
-            <span className="mu small">{dueTotal > 0 ? 'Outstanding' : 'Rent'}</span>
-            <span className="d n" style={{ fontSize: 40, fontWeight: 800, color: dueTotal > 0 ? 'var(--coral)' : 'var(--mint)', lineHeight: 1 }}>
+          <div className="ml-auto flex flex-col items-end">
+            <span className="text-[13px] text-mu">{dueTotal > 0 ? 'Outstanding' : 'Rent'}</span>
+            <span
+              className="font-display text-[40px] leading-none font-extrabold tabular-nums"
+              style={{ color: dueTotal > 0 ? 'var(--coral)' : 'var(--mint)' }}
+            >
               {dueTotal > 0 ? cedi(dueTotal) : current ? 'Paid up' : '—'}
             </span>
-            {current && <span className="mu small">{cedi(current.rentAmount)} every {periodLabel(current.periodMonths)}</span>}
+            {current && (
+              <span className="text-[13px] text-mu">
+                {cedi(current.rentAmount)} every {periodLabel(current.periodMonths)}
+              </span>
+            )}
           </div>
-        </div>
-        <div className="bone" style={{ padding: 28, display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <span className="eyebrow">Contact card</span>
-          <span className="d" style={{ fontSize: 28, fontWeight: 800 }}>{tenant.phone ?? 'No phone'}</span>
-          <span style={{ color: 'var(--bmu)' }}>ID: {tenant.idDetails ?? 'Not recorded'}</span>
-          <span style={{ color: 'var(--bmu)' }}>Guarantor: {tenant.guarantor ?? 'Not recorded'}</span>
-          {tenant.notes && <p style={{ color: 'var(--bmu)' }}>{tenant.notes}</p>}
+        </Card>
+        <div className="flex flex-col gap-3.5 rounded-[28px] bg-bone p-7 text-bink">
+          <span className="text-xs font-semibold tracking-[0.01em] text-bmu">Contact card</span>
+          <span className="font-display text-[28px] font-extrabold">{tenant.phone ?? 'No phone'}</span>
+          <span className="text-bmu">ID: {tenant.idDetails ?? 'Not recorded'}</span>
+          <span className="text-bmu">Guarantor: {tenant.guarantor ?? 'Not recorded'}</span>
+          {tenant.notes && <p className="text-bmu">{tenant.notes}</p>}
           {tenant.phone && (
-            <a className="btn k" style={{ marginTop: 'auto' }} href={`https://wa.me/${tenant.phone.replace(/\D/g, '')}`} target="_blank" rel="noreferrer">
+            <a
+              className={buttonVariants({ variant: 'dark', className: 'mt-auto' })}
+              href={`https://wa.me/${tenant.phone.replace(/\D/g, '')}`}
+              target="_blank"
+              rel="noreferrer"
+            >
               Open WhatsApp
             </a>
           )}
@@ -243,24 +309,47 @@ export function TenantDetail() {
 
       {current && room && (
         <section>
-          <div className="section-head"><h2>Current stay</h2><Link to="/units/$unitId" params={{ unitId: room.unit.id }} className="btn sm">Open room</Link></div>
-          <div className="card" style={{ padding: 28 }}>
-            <div className="site-money-row">
-              <span><span className="mu">Moved in</span><b>{fmtDate(current.startDate)}</b></span>
-              <span><span className="mu">Leaves</span><b>{fmtDate(current.endDate)}</b></span>
-              <span><span className="mu">Room</span><b>{room.unit.name}</b></span>
-              <span><span className="mu">Your landlord</span><b>{landlord?.name ?? '—'}</b></span>
-            </div>
+          <div className={SECTION_HEAD}>
+            <h2 className={SECTION_TITLE}>Current stay</h2>
+            <Link
+              to="/units/$unitId"
+              params={{ unitId: room.unit.id }}
+              className={buttonVariants({ size: 'sm' })}
+            >
+              Open room
+            </Link>
           </div>
+          <Card className="p-7">
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(110px,1fr))] gap-4 max-[900px]:gap-3">
+              <span className="flex min-w-0 flex-col gap-0.5">
+                <span className="text-mu">Moved in</span>
+                <b className="text-[21px] leading-[1.15] font-extrabold">{fmtDate(current.startDate)}</b>
+              </span>
+              <span className="flex min-w-0 flex-col gap-0.5">
+                <span className="text-mu">Leaves</span>
+                <b className="text-[21px] leading-[1.15] font-extrabold">{fmtDate(current.endDate)}</b>
+              </span>
+              <span className="flex min-w-0 flex-col gap-0.5">
+                <span className="text-mu">Room</span>
+                <b className="text-[21px] leading-[1.15] font-extrabold">{room.unit.name}</b>
+              </span>
+              <span className="flex min-w-0 flex-col gap-0.5">
+                <span className="text-mu">Your landlord</span>
+                <b className="text-[21px] leading-[1.15] font-extrabold">{landlord?.name ?? '—'}</b>
+              </span>
+            </div>
+          </Card>
         </section>
       )}
 
       <section>
-        <div className="section-head"><h2>History</h2></div>
+        <div className={SECTION_HEAD}>
+          <h2 className={SECTION_TITLE}>History</h2>
+        </div>
         {mine.length === 0 ? (
           <Empty>No tenancies yet. Start one from a room.</Empty>
         ) : (
-          <div className="card" style={{ padding: 8 }}>
+          <Card className="p-2">
             {mine.map((tenancy, index) => {
               const historyRoom = data.rooms.find((r) => r.unit.id === tenancy.unitId);
               const active = tenancy.id === current?.id;
@@ -269,25 +358,28 @@ export function TenantDetail() {
                   key={tenancy.id}
                   to="/units/$unitId"
                   params={{ unitId: tenancy.unitId }}
-                  className="row-between"
-                  style={{ padding: '16px', borderTop: index === 0 ? 0 : '1px solid var(--ln)' }}
+                  className={cn('flex items-center justify-between gap-3.5 p-4', index > 0 && 'border-t border-ln')}
                 >
-                  <span style={{ display: 'flex', flexDirection: 'column' }}>
+                  <span className="flex flex-col">
                     <b>{historyRoom ? `${historyRoom.site.name} · ${historyRoom.unit.name}` : 'Room'}</b>
-                    <span className="mu small">{fmtDate(tenancy.startDate)} to {fmtDate(tenancy.endDate)}</span>
+                    <span className="text-[13px] text-mu">
+                      {fmtDate(tenancy.startDate)} to {fmtDate(tenancy.endDate)}
+                    </span>
                   </span>
-                  <span className={`pill ${active ? 'ok' : ''}`}>{active ? 'Current' : tenancy.startDate > data.today ? 'Upcoming' : 'Past'}</span>
+                  <Badge tone={active ? 'ok' : 'default'}>
+                    {active ? 'Current' : tenancy.startDate > data.today ? 'Upcoming' : 'Past'}
+                  </Badge>
                 </Link>
               );
             })}
-          </div>
+          </Card>
         )}
       </section>
 
       <FormError message={error} />
-      <button
-        className="btn danger"
-        style={{ alignSelf: 'flex-start' }}
+      <Button
+        variant="danger"
+        className="self-start"
         onClick={async () => {
           if (!confirmDelete(tenant.name)) return;
           const done = await run(async () => {
@@ -298,9 +390,13 @@ export function TenantDetail() {
         }}
       >
         Delete person
-      </button>
-      {mine.length > 0 && <p className="muted small">A person with {plural(mine.length, 'tenancy', 'tenancies')} on record cannot be deleted until those are removed.</p>}
-    </>
+      </Button>
+      {mine.length > 0 && (
+        <p className="text-[13px] text-mu">
+          A person with {plural(mine.length, 'tenancy', 'tenancies')} on record cannot be deleted until those are removed.
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -313,25 +409,42 @@ function TenantEdit({ tenant, onDone }: { tenant: NonNullable<ReturnType<typeof 
   const { error, busy, run } = useAction();
 
   return (
-    <form
-      className="card form"
-      onSubmit={async (event: React.FormEvent) => {
-        event.preventDefault();
-        const saved = await run(() => actions.saveTenant({ name, phone, idDetails, guarantor, notes }, tenant.id));
-        if (saved) onDone();
-      }}
-    >
-      <div className="two">
-        <label className="field"><span>Name</span><input value={name} onChange={(e) => setName(e.target.value)} required /></label>
-        <label className="field"><span>Phone</span><input value={phone} onChange={(e) => setPhone(e.target.value)} /></label>
-      </div>
-      <div className="two">
-        <label className="field"><span>ID details</span><input value={idDetails} onChange={(e) => setIdDetails(e.target.value)} /></label>
-        <label className="field"><span>Guarantor</span><input value={guarantor} onChange={(e) => setGuarantor(e.target.value)} /></label>
-      </div>
-      <label className="field"><span>Notes</span><textarea value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
-      <FormError message={error} />
-      <button className="btn g" style={{ alignSelf: 'flex-start' }} disabled={busy}>Save changes</button>
-    </form>
+    <Card className="p-6">
+      <form
+        className="flex flex-col gap-3.5"
+        onSubmit={async (event: React.FormEvent) => {
+          event.preventDefault();
+          const saved = await run(() => actions.saveTenant({ name, phone, idDetails, guarantor, notes }, tenant.id));
+          if (saved) onDone();
+        }}
+      >
+        <div className="grid grid-cols-2 gap-3">
+          <div className={FIELD}>
+            <Label htmlFor="tenant-edit-name">Name</Label>
+            <Input id="tenant-edit-name" value={name} onChange={(e) => setName(e.target.value)} required />
+          </div>
+          <div className={FIELD}>
+            <Label htmlFor="tenant-edit-phone">Phone</Label>
+            <Input id="tenant-edit-phone" value={phone} onChange={(e) => setPhone(e.target.value)} />
+          </div>
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <div className={FIELD}>
+            <Label htmlFor="tenant-edit-id">ID details</Label>
+            <Input id="tenant-edit-id" value={idDetails} onChange={(e) => setIdDetails(e.target.value)} />
+          </div>
+          <div className={FIELD}>
+            <Label htmlFor="tenant-edit-guarantor">Guarantor</Label>
+            <Input id="tenant-edit-guarantor" value={guarantor} onChange={(e) => setGuarantor(e.target.value)} />
+          </div>
+        </div>
+        <div className={FIELD}>
+          <Label htmlFor="tenant-edit-notes">Notes</Label>
+          <Textarea id="tenant-edit-notes" value={notes} onChange={(e) => setNotes(e.target.value)} />
+        </div>
+        <FormError message={error} />
+        <Button type="submit" variant="gold" className="self-start" disabled={busy}>Save changes</Button>
+      </form>
+    </Card>
   );
 }

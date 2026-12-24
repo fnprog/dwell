@@ -47,7 +47,7 @@ describe('Phase 1 flow, as a person would do it on their phone', () => {
     await user.click(await screen.findByRole('link', { name: /Spintex house/ }));
 
     // --- a lease, with a brand-new landlord created in the same form ---------------
-    await user.click(await screen.findByRole('link', { name: 'Add lease' }));
+    await user.click(await screen.findByRole('button', { name: 'Add lease' }));
     await user.type(await screen.findByLabelText(/New landlord's name/), 'Mrs Owusu');
     await user.type(screen.getByLabelText(/Rent you pay each period/), '12000');
     await user.click(screen.getByRole('button', { name: '6 mo' }));
@@ -98,7 +98,8 @@ describe('Phase 1 flow, as a person would do it on their phone', () => {
     // --- booking someone whose dates overlap the current tenant is refused, with a clear message ---
     await user.click(screen.getByRole('link', { name: /Efua in Spintex house/ }));
     await user.click(await screen.findByRole('link', { name: 'Book the next tenant' }));
-    await user.selectOptions(await screen.findByLabelText(/^Tenant/), 'Efua');
+    await user.click(await screen.findByLabelText(/^Tenant/));
+    await user.click(await screen.findByRole('option', { name: 'Efua' }));
     await user.type(screen.getByLabelText(/Rent each period/), '1000');
     await user.click(screen.getByRole('button', { name: 'Start tenancy' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(/Dates cannot overlap/);

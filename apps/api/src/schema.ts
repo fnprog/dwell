@@ -59,6 +59,7 @@ export const sites = pgTable(
     lat: doublePrecision('lat'),
     lng: doublePrecision('lng'),
     notes: text('notes'),
+    photoFileKey: text('photo_file_key'),
   },
   (t) => [index('sites_seq_idx').on(t.seq)],
 );

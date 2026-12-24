@@ -51,7 +51,8 @@ describe('the app, end to end in jsdom', () => {
     await screen.findByRole('heading', { name: 'Sites' });
     await user.click(screen.getByRole('button', { name: 'Add site' }));
     await user.type(screen.getByLabelText('Name'), 'Osu hostel');
-    await user.selectOptions(screen.getByLabelText('Type'), 'hostel');
+    await user.click(screen.getByLabelText('Type'));
+    await user.click(await screen.findByRole('option', { name: 'Hostel' }));
     await user.type(screen.getByLabelText('Address'), 'Osu, Accra');
     await user.click(screen.getByRole('button', { name: 'Add site' }));
 

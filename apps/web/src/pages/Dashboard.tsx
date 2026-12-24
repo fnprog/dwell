@@ -1,20 +1,50 @@
 import { Link } from '@tanstack/react-router';
 import { parseDate } from '@subrent/shared';
+import { useState } from 'react';
+import {
+  Bell,
+  Building2,
+  CalendarPlus,
+  Check,
+  CreditCard,
+  DoorOpen,
+  FileText,
+  UserPlus,
+  Wallet,
+  type LucideIcon,
+} from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { cn } from '@/lib/utils';
 import { cedi, dueIn, fmtDate, fmtDayMonth, initials, num, plural } from '../data/format';
-import { rentSeries, useDwellData, type DiaryEvent, type SiteInfo } from '../data/derive';
+import { rentSeries, useDwellData, type DiaryEvent } from '../data/derive';
 import { useOverlay } from '../components/overlays';
-import { Icon, Logo, ProgressRing, StampArt } from '../components/Icon';
-import { MapCard } from '../components/MapArt';
+import { Logo, ProgressRing } from '../components/Icon';
+import { OsmMap } from '../components/MapArt';
 import { MobileGreeting, UtilityBar, useMobileGreetingName } from '../components/Shell';
-import { Loading } from '../components/ui';
+
+const PAGE_GAP = 'flex flex-col gap-11 max-[900px]:gap-[26px]';
+const SECTION_HEAD = 'mb-4 flex items-baseline justify-between gap-3';
+const SECTION_TITLE = 'font-display text-[30px] font-bold tracking-[-0.025em] max-[900px]:text-[25px]';
+const DASH_SPLIT = 'grid items-stretch gap-6 max-[900px]:grid-cols-1';
+const IC_BASE =
+  'inline-flex items-center gap-2.5 rounded-full px-[18px] py-0.5 pl-2 leading-[1.12] align-baseline transition-[transform,background-color] hover:-translate-y-0.5';
+
+function icTone(tone?: 'ok' | 'bad' | 'warn'): string {
+  if (tone === 'ok') return 'bg-[#12372a] text-mint';
+  if (tone === 'bad') return 'bg-[#3f1b16] text-[#ff9c8c]';
+  if (tone === 'warn') return 'bg-[#3b2b07] text-[#ffcb5c]';
+  return 'bg-s3 text-tx hover:bg-[#35332b]';
+}
 
 export function Dashboard() {
   const data = useDwellData();
   const name = useMobileGreetingName();
   const { openAdd } = useOverlay();
+  const [selectedSite, setSelectedSite] = useState<string | null>(null);
 
-  if (!data) return <Loading />;
-
+  if (!data) return <p className="p-4 text-sm text-mu">Loading…</p>;
   if (data.sites.length === 0) return <FirstDay name={name} />;
 
   const site = data.primarySite;
@@ -28,204 +58,202 @@ export function Dashboard() {
   const rentNow = thisMonth.rent || data.rentMonthly;
   const gapNow = Math.max(0, costNow - rentNow);
   const upCount = data.events.length;
-  const milestone = milestones(data);
   const full = site ? site.vacant === 0 && site.total > 0 : false;
+  const located = data.siteInfos.filter((entry) => entry.site.lat != null && entry.site.lng != null).length;
 
   return (
-    <>
+    <div className={PAGE_GAP}>
       <h1 className="sr-only">Home</h1>
-      <div className="desktop-only-block">
-        <UtilityBar />
-      </div>
-      <div className="mobile-only-block">
-        <MobileGreeting name={name} />
-      </div>
+      <div className="max-[900px]:hidden"><UtilityBar /></div>
+      <div className="hidden max-[900px]:block"><MobileGreeting name={name} /></div>
 
-      <section className="hero">
-        <div className="hero-copy">
-          <div className="desktop-only-block">
-            <h1 className="hero-h1">
-              <span className="rise" style={{ animationDelay: '.05s' }}>
-                Hey <span style={{ color: 'var(--tx)' }}>{name},</span>
+      <section className="grid min-h-[330px] grid-cols-[minmax(0,1fr)_minmax(0,670px)] items-center gap-10 max-[900px]:block max-[900px]:min-h-0">
+        <div className="flex min-w-0 flex-col gap-8 max-[900px]:gap-6">
+          <div className="max-[900px]:hidden">
+            <h1 className="m-0 font-display text-[50px] leading-[1.27] font-bold text-[#7a7567] [text-wrap:pretty] max-[1180px]:text-[42px] max-[900px]:text-[38px] max-[640px]:text-[34px]">
+              <span className="inline-block animate-inv-rise" style={{ animationDelay: '.05s' }}>
+                Hey <span className="text-tx">{name},</span>
               </span>{' '}
               {site && (
-                <span className="rise" style={{ animationDelay: '.14s' }}>
-                  <Link to="/sites/$siteId" params={{ siteId: site.site.id }} className="ic">
-                    <Icon name="building" size={30} strokeWidth={2} /> {site.site.name}
+                <span className="inline-block animate-inv-rise" style={{ animationDelay: '.14s' }}>
+                  <Link to="/sites/$siteId" params={{ siteId: site.site.id }} className={cn(IC_BASE, icTone())}>
+                    <Building2 className="size-[30px]" strokeWidth={2} /> {site.site.name}
                   </Link>
                 </span>
               )}{' '}
-              <span className="rise" style={{ animationDelay: '.22s' }}>is</span>{' '}
-              <span className="rise" style={{ animationDelay: '.3s' }}>
-                <span className={`ic ${full ? 'ok' : 'warn'}`}>
-                  <Icon name={full ? 'check' : 'room'} size={26} strokeWidth={2.6} />
+              <span className="inline-block animate-inv-rise" style={{ animationDelay: '.22s' }}>is</span>{' '}
+              <span className="inline-block animate-inv-rise" style={{ animationDelay: '.3s' }}>
+                <span className={cn(IC_BASE, icTone(full ? 'ok' : 'warn'))}>
+                  {full ? <Check className="size-[26px]" strokeWidth={2.6} /> : <DoorOpen className="size-[26px]" strokeWidth={2.6} />}
                   {full ? 'full' : `${plural(site?.vacant ?? 0, 'room')} empty`}
                 </span>
               </span>{' '}
-              <span className="rise" style={{ animationDelay: '.38s' }}>{net >= 0 ? 'and making' : 'and losing'}</span>{' '}
-              <span className="rise n" style={{ animationDelay: '.46s' }}>
-                <Link to="/money" className={`ic ${net >= 0 ? 'ok' : 'bad'}`}>
+              <span className="inline-block animate-inv-rise" style={{ animationDelay: '.38s' }}>
+                {net >= 0 ? 'and making' : 'and losing'}
+              </span>{' '}
+              <span className="inline-block animate-inv-rise tabular-nums" style={{ animationDelay: '.46s' }}>
+                <Link to="/money" className={cn(IC_BASE, icTone(net >= 0 ? 'ok' : 'bad'))}>
                   {net >= 0 ? '+' : '−'}{cedi(Math.abs(net)).replace(/^GHS /, 'GHS ')}
                 </Link>
               </span>{' '}
-              <span className="rise" style={{ animationDelay: '.54s' }}>a month.</span>
+              <span className="inline-block animate-inv-rise" style={{ animationDelay: '.54s' }}>a month.</span>
               {tenant && (
                 <>
                   {' '}
-                  <span className="rise" style={{ animationDelay: '.64s' }}>
-                    <Link to="/tenants/$tenantId" params={{ tenantId: tenant.id }} className="ic">
-                      <span className="av">{initials(tenant.name).slice(0, 1)}</span>
+                  <span className="inline-block animate-inv-rise" style={{ animationDelay: '.64s' }}>
+                    <Link
+                      to="/tenants/$tenantId"
+                      params={{ tenantId: tenant.id }}
+                      className={cn(IC_BASE, icTone())}
+                    >
+                      <span className="inline-flex size-10 items-center justify-center rounded-full bg-gold text-[20px] font-extrabold text-ink">
+                        {initials(tenant.name).slice(0, 1)}
+                      </span>
                       {tenant.name.split(' ')[0]!.toLowerCase()}
                     </Link>
                   </span>{' '}
-                  <span className="rise" style={{ animationDelay: '.72s' }}>leaves in</span>{' '}
-                  <span className="rise n" style={{ animationDelay: '.8s' }}>
-                    <span className="ic warn">{room?.daysLeft ?? 0} days</span>
+                  <span className="inline-block animate-inv-rise" style={{ animationDelay: '.72s' }}>leaves in</span>{' '}
+                  <span className="inline-block animate-inv-rise tabular-nums" style={{ animationDelay: '.8s' }}>
+                    <span className={cn(IC_BASE, icTone('warn'))}>{room?.daysLeft ?? 0} days</span>
                   </span>
-                  <span className="rise" style={{ animationDelay: '.86s' }}>, and</span>
+                  <span className="inline-block animate-inv-rise" style={{ animationDelay: '.86s' }}>, and</span>
                 </>
               )}{' '}
-              <span className="rise" style={{ animationDelay: '.94s' }}>
-                <Link to="/reminders" className="ic">
-                  <Icon name="bell" size={26} strokeWidth={2} /> {plural(upCount, 'reminder')}
+              <span className="inline-block animate-inv-rise" style={{ animationDelay: '.94s' }}>
+                <Link to="/reminders" className={cn(IC_BASE, icTone())}>
+                  <Bell className="size-[26px]" strokeWidth={2} /> {plural(upCount, 'reminder')}
                 </Link>
               </span>{' '}
-              <span className="rise" style={{ animationDelay: '1s' }}>is queued.</span>
+              <span className="inline-block animate-inv-rise" style={{ animationDelay: '1s' }}>is queued.</span>
             </h1>
           </div>
 
-          <div className="mobile-only-block">
-            <h1 className="d mobile-hero">
+          <div className="hidden max-[900px]:block">
+            <h1 className="mb-2.5 font-display text-[clamp(34px,9vw,42px)] leading-[1.15] font-extrabold tracking-[-0.04em]">
               You are{' '}
               <span style={{ color: net >= 0 ? 'var(--mint)' : 'var(--coral)' }}>
                 {net >= 0 ? '+' : '−'}{cedi(Math.abs(net))}
               </span>{' '}
               {net >= 0 ? 'up' : 'down'} each month.
             </h1>
-            <p className="mu">
+            <p className="text-mu">
               {room ? `${room.unit.name} earns ${cedi(room.monthlyRent)} and costs ${cedi(room.monthlyCost)}.` : 'Add your rooms to see how they perform.'}
             </p>
           </div>
 
-          <div className="quick-actions" aria-label="Quick actions">
-            <button className="qa" onClick={() => openAdd('payment')}>
-              <span className="qc"><Icon name="card" size={24} /></span>
-              Log payment
-            </button>
-            <button className="qa" onClick={() => openAdd('tenant')}>
-              <span className="qc"><Icon name="peopleAdd" size={24} /></span>
-              Add tenant
-            </button>
-            <Link to="/calendar" className="qa">
-              <span className="qc"><Icon name="calendarPlus" size={24} /></span>
-              Book next
-            </Link>
-            <button className="qa" onClick={() => openAdd('expense')}>
-              <span className="qc"><Icon name="document" size={24} /></span>
-              Add expense
-            </button>
+          <div className="flex flex-wrap items-start gap-7 max-[900px]:justify-between max-[900px]:gap-2.5" aria-label="Quick actions">
+            <QuickAction label="Log payment" icon={CreditCard} onClick={() => openAdd('payment')} />
+            <QuickAction label="Add tenant" icon={UserPlus} onClick={() => openAdd('tenant')} />
+            <QuickAction label="Book next" icon={CalendarPlus} to="/calendar" />
+            <QuickAction label="Add expense" icon={FileText} onClick={() => openAdd('expense')} />
           </div>
         </div>
 
         {site && room && tenant && (
-          <div className="hero-cards desktop-only-block" aria-label="Your place right now">
+          <div className="flex min-h-[360px] items-start justify-end pr-2.5 [perspective:1000px] max-[900px]:hidden" aria-label="Your place right now">
             <Link
               to="/sites/$siteId"
               params={{ siteId: site.site.id }}
-              className="hero-card hero-card-site tilt"
+              className="relative z-[1] flex h-[282px] w-[210px] shrink-0 -rotate-2 flex-col items-center justify-between overflow-hidden rounded-[26px] border border-[#3d3a31] bg-s2 p-5 text-tx shadow-[0_20px_40px_rgba(0,0,0,0.45)] transition-transform duration-400 ease-[var(--ease)] hover:z-[5] hover:-translate-y-2.5 hover:rotate-0 hover:scale-[1.03]"
               aria-label={`${site.site.name}, ${full ? 'full house' : `${site.vacant} empty`}`}
             >
-              <span className="hero-card-head">
-                <span className="d">{site.site.name}</span>
-                <span className="hero-card-kicker">{full ? 'Full house' : `${plural(site.vacant, 'room')} empty`}</span>
+              <span className="flex w-full flex-col gap-[3px]">
+                <span className="font-display text-2xl leading-none font-extrabold">{site.site.name}</span>
+                <span className="text-xs font-bold text-gold">{full ? 'Full house' : `${plural(site.vacant, 'room')} empty`}</span>
               </span>
               <HeroBuilding />
             </Link>
             <Link
               to="/units/$unitId"
               params={{ unitId: room.unit.id }}
-              className="hero-card hero-card-room tilt"
+              className="relative z-[2] -mt-[30px] -ml-[34px] flex h-[262px] w-[194px] shrink-0 rotate-2 flex-col justify-between overflow-hidden rounded-[26px] border border-transparent bg-gold p-5 text-ink shadow-[0_20px_40px_rgba(0,0,0,0.45)] transition-transform duration-400 ease-[var(--ease)] hover:z-[5] hover:-translate-y-2.5 hover:rotate-0 hover:scale-[1.03]"
               aria-label={`${room.unit.name}, let to ${tenant.name}`}
             >
-              <span className="hero-card-kicker">Room</span>
-              <span className="hero-room-number d n">{room.unit.name.replace(/^\D+/g, '') || room.unit.name.slice(0, 2)}</span>
-              <span className="hero-card-foot">
-                <b>Let to {tenant.name.split(' ')[0]!.toLowerCase()}</b>
-                <span>{cedi(room.current?.rentAmount ?? 0)} every {room.current?.periodMonths ?? 1} months</span>
+              <span className="text-xs font-bold opacity-75">Room</span>
+              <span className="-ml-[3px] font-display text-[106px] leading-[0.82] font-extrabold tracking-[-0.07em] tabular-nums">
+                {room.unit.name.replace(/^\D+/g, '') || room.unit.name.slice(0, 2)}
+              </span>
+              <span className="flex flex-col gap-[3px]">
+                <b className="font-bold lowercase">Let to {tenant.name.split(' ')[0]!.toLowerCase()}</b>
+                <span className="text-xs font-semibold opacity-75">
+                  {cedi(room.current?.rentAmount ?? 0)} every {room.current?.periodMonths ?? 1} months
+                </span>
               </span>
             </Link>
             <Link
               to="/tenants/$tenantId"
               params={{ tenantId: tenant.id }}
-              className="hero-card hero-card-person tilt"
+              className="relative z-[3] mt-[22px] -ml-[34px] flex h-[262px] w-[194px] shrink-0 -rotate-3 flex-col items-center justify-between overflow-hidden rounded-[26px] border border-[#3d3a31] bg-s3 p-5 text-tx shadow-[0_20px_40px_rgba(0,0,0,0.45)] transition-transform duration-400 ease-[var(--ease)] hover:z-[5] hover:-translate-y-2.5 hover:rotate-0 hover:scale-[1.03]"
               aria-label={`${tenant.name}, ${room.daysLeft ?? 0} days left`}
             >
-              <span className="d hero-person-name">{tenant.name.split(' ')[0]!.toLowerCase()}</span>
-              <span className="hero-ring">
+              <span className="self-start font-display text-[31px] leading-none font-extrabold">
+                {tenant.name.split(' ')[0]!.toLowerCase()}
+              </span>
+              <span className="relative grid size-28 place-items-center">
                 <ProgressRing size={112} pct={Math.max(0.02, Math.min(1, ((room.daysLeft ?? 0) / 120)))} />
-                <span className="hero-ring-label d n">
+                <span className="absolute inset-0 flex flex-col items-center justify-center font-display text-[28px] leading-none font-extrabold tracking-[-0.04em] tabular-nums">
                   {room.daysLeft ?? 0}
-                  <span>days left</span>
+                  <span className="mt-[3px] text-[9px] font-bold tracking-normal text-mu">days left</span>
                 </span>
               </span>
-              <span className="mu" style={{ fontSize: 12, fontWeight: 600 }}>Until {fmtDate(room.endDate)}</span>
+              <span className="text-xs font-semibold text-mu">Until {fmtDate(room.endDate)}</span>
             </Link>
           </div>
         )}
       </section>
 
-      <section className="card pulse-card" aria-label="Portfolio pulse">
-        <div className="pulse-metric">
-          <span className="d n pulse-value">{Math.round((data.summary.occupancy.rate ?? 0) * 100)}%</span>
-          <span className="mu">of rooms let</span>
-          <span className="pulse-detail">{data.summary.occupancy.occupied} of {data.summary.occupancy.total} rooms let</span>
-        </div>
-        <div className="pulse-metric">
-          <span className="d n pulse-value" style={{ color: data.summary.occupancy.vacant > 0 ? 'var(--gold)' : 'var(--mint)' }}>
-            {data.summary.occupancy.vacant}
-          </span>
-          <span className="mu">{plural(data.summary.occupancy.vacant, 'vacant room')}</span>
-          <span className="pulse-detail">
-            {data.summary.vacantUnits[0]
-              ? `Vacant ${plural(data.summary.vacantUnits[0].vacantDays, 'day')}`
-              : 'Every room has someone in it'}
-          </span>
-        </div>
-        <div className="pulse-metric">
-          <span className="d n pulse-value" style={{ color: net >= 0 ? 'var(--mint)' : 'var(--coral)' }}>{net >= 0 ? '+' : '−'}{cedi(Math.abs(net))}</span>
-          <span className="mu">net each month</span>
-          <span className="pulse-detail">{cedi(data.rentMonthly)} in · {cedi(data.costMonthly)} out</span>
-        </div>
-        <div className="pulse-metric">
-          <span className="d n pulse-value">{data.events.length}</span>
-          <span className="mu">{plural(data.events.length, 'date')} ahead</span>
-          <span className="pulse-detail">{data.events[0] ? `Next ${fmtDayMonth(data.events[0].date)}` : 'Nothing queued'}</span>
-        </div>
-      </section>
+      <Card className="grid grid-cols-4 rounded-[28px] border border-ln bg-s1 px-2 py-[22px] max-[900px]:grid-cols-2 max-[900px]:gap-y-[18px] max-[900px]:px-0 max-[900px]:py-[18px]" aria-label="Portfolio pulse">
+        <PulseMetric
+          value={`${Math.round((data.summary.occupancy.rate ?? 0) * 100)}%`}
+          label="of rooms let"
+          detail={`${data.summary.occupancy.occupied} of ${data.summary.occupancy.total} rooms let`}
+          first
+        />
+        <PulseMetric
+          value={String(data.summary.occupancy.vacant)}
+          color={data.summary.occupancy.vacant > 0 ? 'var(--gold)' : 'var(--mint)'}
+          label={plural(data.summary.occupancy.vacant, 'vacant room')}
+          detail={data.summary.vacantUnits[0] ? `Vacant ${plural(data.summary.vacantUnits[0].vacantDays, 'day')}` : 'Every room has someone in it'}
+        />
+        <PulseMetric
+          value={`${net >= 0 ? '+' : '−'}${cedi(Math.abs(net))}`}
+          color={net >= 0 ? 'var(--mint)' : 'var(--coral)'}
+          label="net each month"
+          detail={`${cedi(data.rentMonthly)} in · ${cedi(data.costMonthly)} out`}
+          noLeftOnMobile
+        />
+        <PulseMetric
+          value={String(data.events.length)}
+          label={`${plural(data.events.length, 'date')} ahead`}
+          detail={data.events[0] ? `Next ${fmtDayMonth(data.events[0].date)}` : 'Nothing queued'}
+        />
+      </Card>
 
-      <section className="card rooms-pulse">
-        <div className="section-head">
-          <h2>Rooms</h2>
-          <Link to="/sites" className="pill">See portfolio</Link>
+      <Card className="px-[30px] py-7 max-[900px]:px-[18px] max-[900px]:py-[22px]">
+        <div className={SECTION_HEAD}>
+          <h2 className={SECTION_TITLE}>Rooms</h2>
+          <Link to="/sites" className="inline-flex min-h-7 items-center rounded-full bg-s3 px-3 text-xs font-semibold text-tx">
+            See portfolio
+          </Link>
         </div>
         {data.rooms.length === 0 ? (
-          <p className="mu">No rooms yet. Add a site and lease to start.</p>
+          <p className="text-mu">No rooms yet. Add a site and lease to start.</p>
         ) : (
-          <div className="rooms-pulse-grid">
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(250px,1fr))] gap-2.5 max-[900px]:grid-cols-1">
             {data.rooms.map((entry) => (
               <Link
                 key={entry.unit.id}
                 to="/units/$unitId"
                 params={{ unitId: entry.unit.id }}
-                className="room-pulse"
+                className="flex flex-col gap-[5px] rounded-[18px] border border-transparent bg-s2 px-[18px] py-4 transition-[border-color,transform] duration-200 ease-[var(--ease)] hover:-translate-y-0.5 hover:border-[#4b473d]"
               >
-                <span className="row-between" style={{ width: '100%' }}>
+                <span className="flex w-full items-center justify-between gap-3.5">
                   <b>{entry.site.name} · {entry.unit.name}</b>
-                  <span className={`pill ${entry.state === 'occupied' ? 'ok' : entry.state === 'vacant' ? 'warn' : ''}`}>
+                  <Badge tone={entry.state === 'occupied' ? 'ok' : entry.state === 'vacant' ? 'warn' : 'default'}>
                     {entry.state === 'occupied' ? 'Let' : entry.state === 'vacant' ? 'Empty' : entry.state === 'off_market' ? 'Off' : 'Soon'}
-                  </span>
+                  </Badge>
                 </span>
-                <span className="mu small">
+                <span className="text-[13px] text-mu">
                   {entry.state === 'occupied'
                     ? `${entry.tenantName} · ${cedi(entry.monthlyRent)} a month`
                     : entry.state === 'vacant'
@@ -236,193 +264,275 @@ export function Dashboard() {
             ))}
           </div>
         )}
-      </section>
+      </Card>
 
-      <section className="dash-split">
-        <div className="card chart-card">
-          <div className="section-head">
-            <h2>Rent against cost</h2>
-            <div className="row" style={{ gap: 8 }}>
-              <button className="chip on" type="button">Per month</button>
-              <Link to="/money" className="chip" style={{ display: 'inline-flex', alignItems: 'center' }}>Whole lease</Link>
+      <section className={cn(DASH_SPLIT, 'grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]')}>
+        <Card className="flex flex-col gap-[18px] px-8 py-[30px] max-[900px]:p-[22px]">
+          <div className={SECTION_HEAD}>
+            <h2 className={SECTION_TITLE}>Rent against cost</h2>
+            <div className="flex items-center gap-2">
+              <Button className="min-h-10 rounded-full border-[#4b473d] bg-s3 px-4 text-[13px] font-semibold text-tx">Per month</Button>
+              <Link to="/money" className={buttonVariants({ className: 'min-h-10 px-4 text-[13px] font-semibold text-mu hover:text-tx' })}>
+                Whole lease
+              </Link>
             </div>
           </div>
 
-          <div className="chart-desktop desktop-only-block">
+          <div className="flex flex-col gap-[18px] max-[900px]:hidden">
             <RentBubbles cost={costNow} rent={rentNow} gap={gapNow} />
-            <div className="stack-sm" style={{ gap: 14, marginTop: 6 }}>
+            <div className="mt-1.5 flex flex-col gap-3.5">
               {series.map((row, index) => {
                 const max = Math.max(row.rent, row.cost, 1);
                 return (
-                  <div className="chart-row" key={row.start}>
-                    <span className="chart-label n">{row.label}</span>
-                    <div className="meter">
+                  <div className="flex items-center gap-4" key={row.start}>
+                    <span className="w-[92px] font-medium text-mu tabular-nums">{row.label}</span>
+                    <div className="flex h-6 flex-1 overflow-hidden rounded-full bg-s3">
                       <i
-                        className="gx"
+                        className="block h-full origin-left animate-inv-growx"
                         style={{ width: `${Math.max(4, (row.rent / max) * 100)}%`, background: 'var(--mint)', animationDelay: `${index * 0.06}s` }}
                       />
                       <i
-                        className="gx"
+                        className="block h-full origin-left animate-inv-growx"
                         style={{ width: `${Math.max(0, ((row.cost - row.rent) / max) * 100)}%`, background: 'var(--coral)', animationDelay: `${index * 0.06 + 0.1}s` }}
                       />
                     </div>
-                    <span className="chart-net n" style={{ color: row.net >= 0 ? 'var(--mint)' : 'var(--coral)' }}>
+                    <span
+                      className="w-[92px] text-right font-semibold tabular-nums"
+                      style={{ color: row.net >= 0 ? 'var(--mint)' : 'var(--coral)' }}
+                    >
                       {row.net >= 0 ? '+' : '−'}{cedi(Math.abs(row.net)).replace('GHS ', '')}
                     </span>
                   </div>
                 );
               })}
             </div>
-            <p className="mu" style={{ maxWidth: 560, marginTop: -6 }}>
+            <p className="-mt-1.5 max-w-[560px] text-mu">
               {full ? 'Every room is let. ' : `${plural(site?.vacant ?? 0, 'room')} still empty. `}
               Green is rent in; red is what the lease still costs.
             </p>
           </div>
 
-          <div className="chart-mobile mobile-only-block">
-            <div className="months">
-              {series.map((row, index) => {
+          <div className="hidden max-[900px]:block">
+            <div className="flex items-end justify-between gap-2.5">
+              {series.map((row) => {
                 const pct = row.cost > 0 ? Math.min(100, Math.round((row.rent / row.cost) * 100)) : row.rent > 0 ? 100 : 0;
                 return (
-                  <div className="month" key={row.start}>
-                    <div className={`month-track ${row.rent === 0 ? 'empty' : ''}`}>
-                      {row.rent > 0 && <i style={{ height: `${pct}%` }} />}
+                  <div className="flex flex-1 flex-col items-center gap-2" key={row.start}>
+                    <div
+                      className={cn(
+                        'flex h-[140px] w-full max-w-12 flex-col justify-end overflow-hidden rounded-full',
+                        row.rent === 0 ? 'bg-s3' : 'bg-[#3f1b16]',
+                      )}
+                    >
+                      {row.rent > 0 && <i className="block rounded-full bg-mint" style={{ height: `${pct}%` }} />}
                     </div>
-                    <span className="mu" style={{ fontSize: 12 }}>{row.label}</span>
+                    <span className="text-xs text-mu">{row.label}</span>
                   </div>
                 );
               })}
             </div>
-            <p className="mu small">Green is rent in. Red is what the room still costs. Grey months have no tenant booked yet.</p>
+            <p className="text-[13px] text-mu">Green is rent in. Red is what the room still costs. Grey months have no tenant booked yet.</p>
           </div>
-        </div>
+        </Card>
 
-        <div className="bone coming-up">
-          <div className="section-head" style={{ padding: '0 8px', marginBottom: 4 }}>
-            <h2>Coming up</h2>
-            <Link to="/calendar" style={{ fontWeight: 600, fontSize: 13, color: 'var(--bmu)' }}>Calendar</Link>
+        <div className="flex flex-col gap-0.5 rounded-[28px] bg-bone px-[18px] py-6 text-bink">
+          <div className="mb-1 flex items-baseline justify-between gap-3 px-2">
+            <h2 className={SECTION_TITLE}>Coming up</h2>
+            <Link to="/calendar" className="text-[13px] font-semibold text-bmu">Calendar</Link>
           </div>
           {(data.events.length ? data.events.slice(0, 4) : []).map((event) => (
             <EventRow key={event.id} event={event} />
           ))}
           {data.events.length === 0 && (
-            <p className="mu" style={{ padding: '12px 8px' }}>Nothing on the horizon yet. Add a tenancy or lease to fill the calendar.</p>
+            <p className="px-2 py-3 text-bmu">Nothing on the horizon yet. Add a tenancy or lease to fill the calendar.</p>
           )}
         </div>
       </section>
 
-      <section className="dash-split bottom">
-        <MapCard siteCount={data.sites.length} label={site?.site.name ?? 'Your rooms'} />
-        <div className="card milestone-card">
-          <div className="section-head">
-            <h2>Milestones</h2>
-            <span className="mu" style={{ fontWeight: 500 }}>{milestone.earned} of 4</span>
+      <section
+        className="relative h-[420px] w-full overflow-hidden rounded-[28px] border border-ln bg-[#13120f] max-[900px]:h-[320px]"
+        aria-label="Your sites on the map"
+      >
+        <OsmMap
+          sites={data.siteInfos}
+          selectedId={selectedSite}
+          onSelect={setSelectedSite}
+        />
+        <div className="pointer-events-none absolute bottom-4 left-4 z-[1000] flex max-w-[calc(100%-32px)] items-center gap-3 rounded-[22px] border border-ln bg-[rgba(14,13,11,0.82)] px-4 py-3 text-tx backdrop-blur-sm">
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <span className="font-display text-xl font-bold">Where your rooms are</span>
+            <span className="truncate text-xs text-mu">
+              {located === 0
+                ? 'No pins yet. Add an address and find its pin.'
+                : `${plural(data.sites.length, 'site')} across your patch.`}
+            </span>
           </div>
-          <div className="stamps">
-            <Stamp label="First tenant" earned={milestone.firstTenant} tone="gold" icon="people" />
-            <Stamp label="Full house" earned={milestone.full} tone="mint" icon="building" />
-            <Stamp label="In the green" earned={milestone.green} tone="mint" icon="trend" note={milestone.green ? undefined : `Needs +${cedi(Math.abs(net))} a month`} />
-            <Stamp label="Days full" earned={milestone.full} tone="gold" icon="clock" value={milestone.daysFull > 0 ? String(milestone.daysFull) : undefined} note={milestone.daysFull > 0 ? 'Day by day' : undefined} />
-          </div>
+          <Link
+            to="/map"
+            className={buttonVariants({ variant: 'gold', size: 'sm', className: 'pointer-events-auto shrink-0' })}
+          >
+            Open map
+          </Link>
         </div>
       </section>
 
       {data.summary.flags.length > 0 && (
-        <section className="card">
-          <div className="section-head">
-            <h2>Needs attention</h2>
-            <Link to="/inbox" className="pill bad">{plural(data.summary.flags.length, 'alert')}</Link>
+        <Card className="p-6 max-[640px]:p-5">
+          <div className={SECTION_HEAD}>
+            <h2 className={SECTION_TITLE}>Needs attention</h2>
+            <Link to="/inbox">
+              <Badge tone="bad">{plural(data.summary.flags.length, 'alert')}</Badge>
+            </Link>
           </div>
-          <div className="stack-sm">
+          <div className="flex flex-col gap-2.5">
             {data.summary.flags.slice(0, 3).map((flag) => {
               const roomInfo = data.rooms.find((r) => r.unit.id === flag.unitId);
               return (
-                <Link key={`${flag.kind}-${flag.unitId}`} to="/units/$unitId" params={{ unitId: flag.unitId }} className="row-link" style={{ padding: '12px 0', borderTop: '1px solid var(--ln)' }}>
-                  <span style={{ display: 'flex', flexDirection: 'column' }}>
-                    <b>{roomInfo ? (roomInfo.state === 'vacant' ? `${roomInfo.site.name}: an empty room needs a booking` : `${roomInfo.tenantName} in ${roomInfo.site.name} · ${roomInfo.unit.name}`) : 'A room needs a look'}</b>
-                    <span className="mu small">
+                <Link
+                  key={`${flag.kind}-${flag.unitId}`}
+                  to="/units/$unitId"
+                  params={{ unitId: flag.unitId }}
+                  className="flex items-center justify-between gap-3.5 border-t border-ln py-3"
+                >
+                  <span className="flex flex-col">
+                    <b>
+                      {roomInfo
+                        ? roomInfo.state === 'vacant'
+                          ? `${roomInfo.site.name}: an empty room needs a booking`
+                          : `${roomInfo.tenantName} in ${roomInfo.site.name} · ${roomInfo.unit.name}`
+                        : 'A room needs a look'}
+                    </b>
+                    <span className="text-[13px] text-mu">
                       {flag.kind === 'tenancy_outlasts_lease'
                         ? 'This tenancy runs past your lease.'
                         : `${roomInfo?.site.name ?? 'This site'} still has lease left and an empty room.`}
                     </span>
                   </span>
-                  <span className={`pill ${flag.kind === 'tenancy_outlasts_lease' ? 'bad' : 'warn'}`}>
+                  <Badge tone={flag.kind === 'tenancy_outlasts_lease' ? 'bad' : 'warn'}>
                     {flag.kind === 'tenancy_outlasts_lease' ? 'Lease gap' : 'Empty'}
-                  </span>
+                  </Badge>
                 </Link>
               );
             })}
           </div>
-        </section>
+        </Card>
       )}
+    </div>
+  );
+}
+
+function PulseMetric({
+  value,
+  label,
+  detail,
+  color,
+  first,
+  noLeftOnMobile,
+}: {
+  value: string;
+  label: string;
+  detail: string;
+  color?: string;
+  first?: boolean;
+  noLeftOnMobile?: boolean;
+}) {
+  return (
+    <div
+      className={cn(
+        'flex min-w-0 flex-col gap-px border-l border-ln px-6 max-[900px]:px-[18px]',
+        first && 'border-l-0',
+        noLeftOnMobile && 'max-[900px]:border-l-0',
+      )}
+    >
+      <span
+        className="font-display text-[clamp(30px,3.2vw,44px)] leading-[1.05] font-extrabold tracking-[-0.04em] tabular-nums max-[900px]:text-[30px]"
+        style={{ color }}
+      >
+        {value}
+      </span>
+      <span className="text-mu">{label}</span>
+      <span className="truncate text-xs text-mu">{detail}</span>
+    </div>
+  );
+}
+
+function QuickAction({ label, icon: ActionIcon, to, onClick }: { label: string; icon: LucideIcon; to?: string; onClick?: () => void }) {
+  const cls =
+    'group flex w-[84px] cursor-pointer flex-col items-center gap-2.5 border-0 bg-transparent p-0 text-[13px] font-semibold text-mu transition-colors hover:text-tx max-[900px]:w-[74px] max-[900px]:text-xs';
+  const body = (
+    <>
+      <span className="flex size-[60px] items-center justify-center rounded-full border border-ln bg-s2 text-tx transition-[transform,background-color,color,border-color] duration-[250ms] group-hover:-translate-y-1 group-hover:-rotate-6 group-hover:border-gold group-hover:bg-gold group-hover:text-ink group-active:scale-[0.92] max-[900px]:size-14">
+        <ActionIcon className="size-6" strokeWidth={1.8} />
+      </span>
+      {label}
     </>
   );
+  return to ? <Link to={to as never} className={cls}>{body}</Link> : <button type="button" className={cls} onClick={onClick}>{body}</button>;
 }
 
 function FirstDay({ name }: { name: string }) {
   const { openAdd } = useOverlay();
   return (
-    <>
+    <div className={PAGE_GAP}>
       <h1 className="sr-only">Home</h1>
-      <div className="desktop-only-block"><UtilityBar /></div>
-      <div className="mobile-only-block"><MobileGreeting name={name} /></div>
-      <section className="hero">
-        <div className="hero-copy">
-          <h1 className="hero-h1">
-            <span className="rise">Hey <span style={{ color: 'var(--tx)' }}>{name},</span></span>{' '}
-            <span className="rise" style={{ animationDelay: '.12s' }}>your first house is</span>{' '}
-            <span className="rise" style={{ animationDelay: '.24s' }}><span className="ic gold"><Logo width={26} height={28} tone="ink" /> a blank page.</span></span>
+      <div className="max-[900px]:hidden"><UtilityBar /></div>
+      <div className="hidden max-[900px]:block"><MobileGreeting name={name} /></div>
+      <section className="grid min-h-[330px] grid-cols-[minmax(0,1fr)_minmax(0,670px)] items-center gap-10 max-[900px]:block max-[900px]:min-h-0">
+        <div className="flex min-w-0 flex-col gap-8 max-[900px]:gap-6">
+          <h1 className="m-0 font-display text-[50px] leading-[1.27] font-bold text-[#7a7567] [text-wrap:pretty] max-[1180px]:text-[42px] max-[900px]:text-[38px] max-[640px]:text-[34px]">
+            <span className="inline-block animate-inv-rise">Hey <span className="text-tx">{name},</span></span>{' '}
+            <span className="inline-block animate-inv-rise" style={{ animationDelay: '.12s' }}>your first house is</span>{' '}
+            <span className="inline-block animate-inv-rise" style={{ animationDelay: '.24s' }}>
+              <span className={cn(IC_BASE, 'bg-gold text-ink')}>
+                <Logo width={26} height={28} tone="ink" /> a blank page.
+              </span>
+            </span>
           </h1>
-          <p className="mu" style={{ maxWidth: 520 }}>
+          <p className="max-w-[520px] text-mu">
             A site is a house, hostel, or block. Add the lease you hold, the rooms you sublet, and the people in them.
           </p>
-          <div className="quick-actions">
-            <button className="qa" onClick={() => openAdd('site')}>
-              <span className="qc"><Icon name="building" size={24} /></span>
-              Add a site
-            </button>
-            <button className="qa" onClick={() => openAdd('tenant')}>
-              <span className="qc"><Icon name="peopleAdd" size={24} /></span>
-              Add tenant
-            </button>
-            <Link to="/calendar" className="qa">
-              <span className="qc"><Icon name="calendarPlus" size={24} /></span>
-              Book next
-            </Link>
+          <div className="flex flex-wrap items-start gap-7 max-[900px]:justify-between max-[900px]:gap-2.5">
+            <QuickAction label="Add a site" icon={Building2} onClick={() => openAdd('site')} />
+            <QuickAction label="Add tenant" icon={UserPlus} onClick={() => openAdd('tenant')} />
+            <QuickAction label="Book next" icon={CalendarPlus} to="/calendar" />
           </div>
         </div>
       </section>
 
-      <section className="dash-split">
-        <div className="bone" style={{ padding: 32, display: 'flex', flexDirection: 'column', gap: 16 }}>
-          <span className="ico lg" style={{ background: 'var(--gold)' }}><Icon name="building" size={28} /></span>
-          <h2 className="d" style={{ fontSize: 32, fontWeight: 800, lineHeight: 1.05 }}>Start with your first site</h2>
-          <p style={{ color: 'var(--bmu)' }}>
+      <section className={cn(DASH_SPLIT, 'grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]')}>
+        <div className="flex flex-col gap-4 rounded-[28px] bg-bone p-8 text-bink">
+          <span className="flex size-[52px] items-center justify-center rounded-[18px] bg-gold text-ink">
+            <Building2 className="size-7" strokeWidth={1.8} />
+          </span>
+          <h2 className="font-display text-[32px] leading-[1.05] font-extrabold">Start with your first site</h2>
+          <p className="text-bmu">
             Then add the lease you hold on it, the rooms you sublet, and your tenants. Dwell will do the rent maths for you.
           </p>
-          <div className="row wrap">
-            <Link to="/sites" className="btn k">Add a site</Link>
-            <Link to="/sites" className="btn o">See how it works</Link>
+          <div className="flex flex-wrap gap-3.5">
+            <Link to="/sites" className={buttonVariants({ variant: 'dark' })}>Add a site</Link>
+            <Link to="/sites" className={buttonVariants({ variant: 'bone' })}>See how it works</Link>
           </div>
         </div>
-        <div className="card" style={{ padding: 32, display: 'flex', flexDirection: 'column', gap: 18 }}>
-          <h2 className="d" style={{ fontSize: 28, fontWeight: 700 }}>What Dwell tracks</h2>
-          {[
-            ['building', 'Sites and leases', 'What you hold, what it costs, and when it ends.'],
-            ['room', 'Rooms and tenants', 'Who is in, who is leaving, and what is empty.'],
-            ['money', 'Rent against cost', 'Whether each room is making or losing money.'],
-          ].map(([icon, title, body]) => (
-            <div className="row" key={title}>
-              <span className="ico" style={{ background: 'var(--s2)', color: 'var(--tx)' }}><Icon name={icon as 'building'} size={22} /></span>
-              <span style={{ display: 'flex', flexDirection: 'column' }}>
+        <Card className="flex flex-col gap-[18px] p-8">
+          <h2 className="font-display text-[28px] font-bold">What Dwell tracks</h2>
+          {([
+            [Building2, 'Sites and leases', 'What you hold, what it costs, and when it ends.'],
+            [DoorOpen, 'Rooms and tenants', 'Who is in, who is leaving, and what is empty.'],
+            [Wallet, 'Rent against cost', 'Whether each room is making or losing money.'],
+          ] as const).map(([TrackIcon, title, body]) => (
+            <div className="flex items-center gap-3.5" key={title}>
+              <span className="flex size-11 items-center justify-center rounded-2xl bg-s2 text-tx">
+                <TrackIcon className="size-[22px]" strokeWidth={1.8} />
+              </span>
+              <span className="flex flex-col">
                 <b>{title}</b>
-                <span className="mu small">{body}</span>
+                <span className="text-[13px] text-mu">{body}</span>
               </span>
             </div>
           ))}
-        </div>
+        </Card>
       </section>
-    </>
+    </div>
   );
 }
 
@@ -437,16 +547,25 @@ function EventRow({ event }: { event: DiaryEvent }) {
     event.tone === 'ink' ? 'var(--bink)' : 'var(--s3)';
   const fg = event.tone === 'ink' ? 'var(--bone)' : 'var(--ink)';
   return (
-    <Link to={(event.to ?? '/calendar') as never} params={event.params as never} className="up">
-      <span className="up-date" style={{ background: bg, color: fg }}>
+    <Link
+      to={(event.to ?? '/calendar') as never}
+      params={event.params as never}
+      className="flex items-center gap-4 rounded-[20px] p-3 transition-colors hover:bg-[rgba(26,24,19,0.07)]"
+    >
+      <span
+        className="flex h-14 w-[50px] shrink-0 flex-col items-center justify-center rounded-2xl text-[10px] leading-[1.1] font-bold uppercase"
+        style={{ background: bg, color: fg }}
+      >
         <span>{month}</span>
-        <span className="d">{d}</span>
+        <span className="font-display text-[23px] leading-none">{d}</span>
       </span>
-      <span style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-        <span style={{ fontWeight: 600 }}>{event.title}</span>
-        <span style={{ fontSize: 13, color: 'var(--bmu)' }}>{event.subtitle}</span>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="font-semibold">{event.title}</span>
+        <span className="text-[13px] text-bmu">{event.subtitle}</span>
       </span>
-      <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--bmu)', whiteSpace: 'nowrap' }}>{dueIn(event.date, new Date().toISOString().slice(0, 10))}</span>
+      <span className="text-xs font-semibold whitespace-nowrap text-bmu">
+        {dueIn(event.date, new Date().toISOString().slice(0, 10))}
+      </span>
     </Link>
   );
 }
@@ -456,92 +575,33 @@ function RentBubbles({ cost, rent, gap }: { cost: number; rent: number; gap: num
   const max = cost + gap;
   const pill = max > 0 ? Math.round((rent / Math.max(rent + gap, 1)) * 100) : 0;
   return (
-    <svg className="chart-svg" viewBox="0 0 600 250" role="img" aria-label={`Lease cost ${cedi(cost)} a month, rent in ${cedi(rent)}, leaving a gap of ${cedi(gap)}`}>
-      <g className="bub" style={{ animationDelay: '.1s' }}>
+    <svg className="w-full max-w-[640px] self-center" viewBox="0 0 600 250" role="img" aria-label={`Lease cost ${cedi(cost)} a month, rent in ${cedi(rent)}, leaving a gap of ${cedi(gap)}`}>
+      <g className="animate-inv-bub [transform-box:fill-box] [transform-origin:center]" style={{ animationDelay: '.1s' }}>
         <circle cx="140" cy="125" r="108" fill="#2A2822" stroke="#3D3A31" />
         <text x="140" y="116" textAnchor="middle" fill="#A8A291" fontSize="14" fontWeight="500">Lease cost</text>
-        <text className="d n" x="140" y="156" textAnchor="middle" fill="#F4F0E6" fontSize="42" fontWeight="700">{lhs(cost)}</text>
+        <text className="font-display tabular-nums" x="140" y="156" textAnchor="middle" fill="#F4F0E6" fontSize="42" fontWeight="700">{lhs(cost)}</text>
       </g>
-      <g className="bub" style={{ animationDelay: '.25s' }}>
+      <g className="animate-inv-bub [transform-box:fill-box] [transform-origin:center]" style={{ animationDelay: '.25s' }}>
         <circle cx="300" cy="140" r="90" fill="#62E6B1" />
         <text x="300" y="132" textAnchor="middle" fill="#14110A" fontSize="14" fontWeight="600">Rent in</text>
-        <text className="d n" x="300" y="170" textAnchor="middle" fill="#14110A" fontSize="42" fontWeight="700">{lhs(rent)}</text>
+        <text className="font-display tabular-nums" x="300" y="170" textAnchor="middle" fill="#14110A" fontSize="42" fontWeight="700">{lhs(rent)}</text>
       </g>
-      <g className="bub" style={{ animationDelay: '.4s' }}>
+      <g className="animate-inv-bub [transform-box:fill-box] [transform-origin:center]" style={{ animationDelay: '.4s' }}>
         <circle cx="440" cy="172" r="58" fill={gap > 0 ? '#FF6F5B' : '#62E6B1'} />
         <text x="440" y="166" textAnchor="middle" fill="#14110A" fontSize="13" fontWeight="600">{gap > 0 ? 'Gap' : 'Green'}</text>
-        <text className="d n" x="440" y="196" textAnchor="middle" fill="#14110A" fontSize="30" fontWeight="700">{gap > 0 ? '−' : '+'}{lhs(gap)}</text>
+        <text className="font-display tabular-nums" x="440" y="196" textAnchor="middle" fill="#14110A" fontSize="30" fontWeight="700">{gap > 0 ? '−' : '+'}{lhs(gap)}</text>
       </g>
       <text x="300" y="246" textAnchor="middle" fill="#A8A291" fontSize="12">{pill}% of the lease is covered by rent</text>
     </svg>
   );
 }
 
-function Stamp({
-  label,
-  earned,
-  tone,
-  icon,
-  value,
-  note,
-}: {
-  label: string;
-  earned: boolean;
-  tone: 'gold' | 'mint';
-  icon: 'people' | 'building' | 'trend' | 'clock';
-  value?: string;
-  note?: string;
-}) {
-  return (
-    <span
-      className={`stamp ${earned ? 'earned' : ''}`}
-      style={{
-        background: earned ? (tone === 'gold' ? 'var(--gold)' : 'var(--mint)') : 'var(--s2)',
-        color: earned ? 'var(--ink)' : 'var(--mu)',
-      }}
-    >
-      <StampArt>
-        <g transform="translate(35 30)" stroke={earned ? '#171612' : '#34312A'} strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round">
-          {icon === 'people' && <path d="M17 21v-2a4 4 0 00-4-4H7a4 4 0 00-4 4v2M10 11a4 4 0 100-8 4 4 0 000 8z" />}
-          {icon === 'building' && <path d="M4 21V5l8-3v19M12 9h8v12M4 21h16" />}
-          {icon === 'trend' && <path d="M3 17l6-6 4 4 8-8M15 7h6v6" />}
-          {icon === 'clock' && <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>}
-        </g>
-      </StampArt>
-      {value && <span className="d n stamp-value">{value}</span>}
-      <span className="d stamp-label">{label}</span>
-      {note && <span className="stamp-note">{note}</span>}
-    </span>
-  );
-}
-
 function HeroBuilding() {
   return (
-    <svg width="148" height="120" viewBox="0 0 148 120" fill="none" stroke="#1A1813" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg width="148" height="120" viewBox="0 0 148 120" fill="none" stroke="#1A1813" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="mt-auto text-tx">
       <path d="M2 116h144M14 116V84h22v32M116 116V70h26v46" />
       <rect x="40" y="14" width="68" height="102" rx="3" />
       <path d="M52 32h12M78 32h12M52 54h12M78 54h12M52 76h12M78 76h12M66 116v-20h16v20" />
     </svg>
   );
-}
-
-function milestones(data: NonNullable<ReturnType<typeof useDwellData>>) {
-  const firstTenant = data.tenancies.length > 0;
-  const full = Boolean(data.primarySite && data.primarySite.total > 0 && data.primarySite.vacant === 0);
-  const green = data.netMonthly >= 0;
-  let daysFull = 0;
-  if (full) {
-    const start = data.rooms
-      .map((r) => r.current?.startDate)
-      .filter((v): v is string => Boolean(v))
-      .sort()[0];
-    if (start) daysFull = Math.max(1, Math.round((Date.parse(`${data.today}T12:00:00Z`) - Date.parse(`${start}T12:00:00Z`)) / 86_400_000));
-  }
-  return {
-    firstTenant,
-    full,
-    green,
-    daysFull,
-    earned: [firstTenant, full, green, full].filter(Boolean).length,
-  };
 }

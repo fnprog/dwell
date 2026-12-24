@@ -1,9 +1,13 @@
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
+import { Bell, CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Segmented } from '@/components/ui/segmented';
+import { PageHeader } from '../components/ui';
 import { addMonths, monthMatrix, useDwellData, type DiaryEvent } from '../data/derive';
 import { dueIn, fmtDate, fmtDayMonth, fmtMonthYear } from '../data/format';
-import { Icon } from '../components/Icon';
-import { Loading } from '../components/ui';
 
 const DOW = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -22,7 +26,7 @@ export function CalendarPage() {
   const [selected, setSelected] = useState<string | null>(null);
   const [view, setView] = useState<'month' | 'agenda'>('month');
 
-  if (!data) return <Loading />;
+  if (!data) return <p className="p-4 text-sm text-mu">Loading…</p>;
   const cursorDate = cursor ?? data.today;
   const selectedDate = selected ?? data.today;
   const cells = monthMatrix(cursorDate);
@@ -36,147 +40,203 @@ export function CalendarPage() {
   const monthEvents = data.events.filter((event) => event.date.slice(0, 7) === cursorDate.slice(0, 7));
 
   return (
-    <>
-      <header className="page-header">
-        <div className="page-heading">
-          <h1 className="page-title">Calendar</h1>
-          <p className="page-subtitle">Rent days, move-ins, and the dates that creep up.</p>
-        </div>
-        <div className="page-actions">
-          <div className="seg" role="group" aria-label="View">
-            <button className={view === 'month' ? 'on' : ''} onClick={() => setView('month')}>Month</button>
-            <button className={view === 'agenda' ? 'on' : ''} onClick={() => setView('agenda')}>Agenda</button>
-          </div>
-          <Link to="/reminders" className="btn g"><Icon name="bell" size={17} /> Reminders</Link>
-        </div>
-      </header>
+    <div className="flex flex-col gap-11 font-sans text-tx max-[900px]:gap-[26px]">
+      <PageHeader
+        title="Calendar"
+        subtitle="Rent days, move-ins, and the dates that creep up."
+        action={
+          <>
+            <Segmented
+              ariaLabel="View"
+              value={view}
+              onChange={setView}
+              options={[
+                { value: 'month', label: 'Month' },
+                { value: 'agenda', label: 'Agenda' },
+              ]}
+              className="max-[900px]:basis-full max-[900px]:justify-center max-[900px]:[&>button]:flex-1"
+            />
+            <Link to="/reminders" className={buttonVariants({ variant: 'gold' })}>
+              <Bell className="size-[17px]" strokeWidth={1.8} />
+              Reminders
+            </Link>
+          </>
+        }
+      />
 
-      <section className="calendar-wrap">
-        <div className="card calendar-card">
-          <div className="cal-head">
-            <div className="row" style={{ gap: 8 }}>
-              <button className="ib" aria-label="Previous month" onClick={() => setCursor(addMonths(cursorDate, -1))}>
-                <Icon name="chevronLeft" size={18} />
+      <section className="grid grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)] items-start gap-6 max-[900px]:grid-cols-1">
+        <Card className="p-7 max-[900px]:p-4">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                className="flex size-12 cursor-pointer items-center justify-center rounded-full border border-ln bg-s1 text-tx transition-[transform,background-color] hover:bg-s2 active:scale-90"
+                aria-label="Previous month"
+                onClick={() => setCursor(addMonths(cursorDate, -1))}
+              >
+                <ChevronLeft className="size-[18px]" strokeWidth={1.8} />
               </button>
-              <button className="ib" aria-label="Next month" onClick={() => setCursor(addMonths(cursorDate, 1))}>
-                <Icon name="chevronRight" size={18} />
+              <button
+                type="button"
+                className="flex size-12 cursor-pointer items-center justify-center rounded-full border border-ln bg-s1 text-tx transition-[transform,background-color] hover:bg-s2 active:scale-90"
+                aria-label="Next month"
+                onClick={() => setCursor(addMonths(cursorDate, 1))}
+              >
+                <ChevronRight className="size-[18px]" strokeWidth={1.8} />
               </button>
-              <h2 className="d" style={{ fontSize: 28, fontWeight: 800, marginLeft: 8 }}>{fmtMonthYear(cursorDate)}</h2>
+              <h2 className="ml-2 font-display text-[28px] font-extrabold">{fmtMonthYear(cursorDate)}</h2>
             </div>
-            <div className="row" style={{ gap: 8 }}>
-              <button className="chip" onClick={() => { setCursor(data.today); setSelected(data.today); }}>Today</button>
-              <span className="pill">{monthEvents.length} events</span>
+            <div className="flex items-center gap-2">
+              <Button
+                className="min-h-10 px-4 text-[13px] font-semibold text-mu hover:text-tx"
+                onClick={() => {
+                  setCursor(data.today);
+                  setSelected(data.today);
+                }}
+              >
+                Today
+              </Button>
+              <Badge>{monthEvents.length} events</Badge>
             </div>
           </div>
 
           {view === 'month' ? (
-            <div className="cal-grid" style={{ marginTop: 16 }}>
+            <div className="mt-4 grid grid-cols-7 gap-0.5 max-[640px]:gap-0">
               {DOW.map((day, index) => (
-                <div className="cal-dow" key={`${day}-${index}`}>{day}</div>
+                <div className="py-2 text-center text-xs font-semibold text-mu" key={`${day}-${index}`}>
+                  {day}
+                </div>
               ))}
               {cells.map((cell) => {
                 const dayEvents = byDate.get(cell.date) ?? [];
-                const { d } = { d: Number(cell.date.slice(8, 10)) };
+                const d = Number(cell.date.slice(8, 10));
                 return (
                   <button
+                    type="button"
                     key={cell.date}
-                    className={`cell ${cell.inMonth ? '' : 'out'} ${cell.isToday ? 'today' : ''} ${selectedDate === cell.date ? 'sel' : ''}`}
+                    className={[
+                      'flex min-h-[108px] min-w-0 cursor-pointer flex-col items-start gap-1 rounded-[18px] border border-transparent bg-transparent p-2 text-left transition-[background-color,border-color,transform] hover:bg-s2 active:scale-[0.97] max-[900px]:min-h-[74px] max-[640px]:min-h-16 max-[640px]:rounded-xl max-[640px]:p-1',
+                      !cell.inMonth && 'opacity-[0.38]',
+                      selectedDate === cell.date && 'border-gold bg-s2',
+                    ].join(' ')}
                     onClick={() => setSelected(cell.date)}
                     aria-label={`${fmtDate(cell.date)}, ${dayEvents.length} events`}
                   >
-                    <span className="dn">{d}</span>
+                    <span
+                      className={[
+                        'flex size-[30px] items-center justify-center rounded-full font-semibold max-[640px]:size-[26px] max-[640px]:text-xs',
+                        cell.isToday && 'bg-gold text-ink',
+                      ].join(' ')}
+                    >
+                      {d}
+                    </span>
                     {dayEvents.slice(0, 2).map((event) => (
                       <span
                         key={event.id}
-                        className="evc"
+                        className="block max-w-full overflow-hidden text-ellipsis whitespace-nowrap rounded-lg px-2 py-[3px] text-[11px] font-bold max-[640px]:size-1.5 max-[640px]:rounded-full max-[640px]:p-0 max-[640px]:text-[0px]"
                         style={{ background: TONES[event.tone]?.bg, color: TONES[event.tone]?.fg }}
                       >
                         {event.title}
                       </span>
                     ))}
-                    {dayEvents.length > 2 && <span className="mu" style={{ fontSize: 10, paddingLeft: 6 }}>+{dayEvents.length - 2}</span>}
+                    {dayEvents.length > 2 && (
+                      <span className="pl-1.5 text-[10px] text-mu">+{dayEvents.length - 2}</span>
+                    )}
                   </button>
                 );
               })}
             </div>
           ) : (
-            <div className="stack-sm" style={{ marginTop: 16, gap: 8 }}>
-              {monthEvents.length === 0 && <p className="mu">Nothing this month.</p>}
+            <div className="mt-4 flex flex-col gap-2">
+              {monthEvents.length === 0 && <p className="text-mu">Nothing this month.</p>}
               {monthEvents.map((event) => (
                 <Link
                   key={event.id}
                   to={(event.to ?? '/calendar') as never}
                   params={event.params as never}
-                  className="row-between"
-                  style={{ padding: '14px 12px', borderRadius: 18, background: 'var(--s2)' }}
+                  className="flex items-center justify-between gap-3.5 rounded-[18px] bg-s2 px-3 py-3.5"
                 >
-                  <span className="row">
-                    <span className="ico sm" style={{ background: TONES[event.tone]?.bg, color: TONES[event.tone]?.fg }}>
-                      <Icon name="calendar" size={17} />
+                  <span className="flex items-center gap-3.5">
+                    <span
+                      className="flex size-9 shrink-0 items-center justify-center rounded-xl"
+                      style={{ background: TONES[event.tone]?.bg, color: TONES[event.tone]?.fg }}
+                    >
+                      <CalendarDays className="size-[17px]" strokeWidth={1.8} />
                     </span>
-                    <span style={{ display: 'flex', flexDirection: 'column' }}>
+                    <span className="flex flex-col">
                       <b>{event.title}</b>
-                      <span className="mu small">{event.subtitle}</span>
+                      <span className="text-[13px] text-mu">{event.subtitle}</span>
                     </span>
                   </span>
-                  <span style={{ textAlign: 'right' }}>
+                  <span className="text-right">
                     <b>{fmtDayMonth(event.date)}</b>
-                    <span className="mu small" style={{ display: 'block' }}>{dueIn(event.date, data.today)}</span>
+                    <span className="block text-[13px] text-mu">{dueIn(event.date, data.today)}</span>
                   </span>
                 </Link>
               ))}
             </div>
           )}
-        </div>
+        </Card>
 
-        <div className="bone calendar-side">
-          <div className="row-between">
-            <span className="d" style={{ fontSize: 30, fontWeight: 800 }}>{fmtDayMonth(selectedDate)}</span>
-            <span className="pill" style={{ background: 'rgba(26,24,19,.1)' }}>{selectedEvents.length} events</span>
+        <div className="flex min-h-[480px] flex-col gap-4 rounded-[28px] bg-bone p-7 text-bink max-[900px]:min-h-0">
+          <div className="flex items-center justify-between gap-3.5">
+            <span className="font-display text-[30px] font-extrabold">{fmtDayMonth(selectedDate)}</span>
+            <Badge className="bg-[rgba(26,24,19,0.1)] text-bink">{selectedEvents.length} events</Badge>
           </div>
-          <p style={{ color: 'var(--bmu)' }}>{fmtDate(selectedDate)}</p>
+          <p className="text-bmu">{fmtDate(selectedDate)}</p>
           {selectedEvents.length === 0 ? (
-            <div className="empty-day">
-              <span className="d" style={{ fontSize: 26, fontWeight: 800 }}>Nothing on this day.</span>
-              <p style={{ color: 'var(--bmu)' }}>A quiet day is a good day. Pick another date, or set a reminder.</p>
-              <Link to="/reminders" className="btn k">Set a reminder</Link>
+            <div className="flex flex-col items-start gap-2.5 rounded-[22px] bg-[#e9e3d3] p-[22px]">
+              <span className="font-display text-[26px] font-extrabold">Nothing on this day.</span>
+              <p className="text-bmu">A quiet day is a good day. Pick another date, or set a reminder.</p>
+              <Link to="/reminders" className={buttonVariants({ variant: 'dark', className: 'mt-1' })}>
+                Set a reminder
+              </Link>
             </div>
           ) : (
-            <div className="stack-sm">
+            <div className="flex flex-col gap-2.5">
               {selectedEvents.map((event) => (
                 <Link
                   key={event.id}
                   to={(event.to ?? '/calendar') as never}
                   params={event.params as never}
-                  className="ev"
-                  style={{ background: '#E9E3D3' }}
+                  className="flex gap-3.5 rounded-[22px] bg-[#e9e3d3] p-4 text-bink"
                 >
-                  <span className="ico" style={{ background: TONES[event.tone]?.bg, color: TONES[event.tone]?.fg }}>
-                    <Icon name="calendar" size={21} />
+                  <span
+                    className="flex size-11 shrink-0 items-center justify-center rounded-2xl"
+                    style={{ background: TONES[event.tone]?.bg, color: TONES[event.tone]?.fg }}
+                  >
+                    <CalendarDays className="size-[21px]" strokeWidth={1.8} />
                   </span>
-                  <span style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
+                  <span className="flex flex-1 flex-col">
                     <b>{event.title}</b>
-                    <span style={{ fontSize: 13, color: 'var(--bmu)' }}>{event.subtitle}</span>
+                    <span className="text-[13px] text-bmu">{event.subtitle}</span>
                   </span>
-                  <Icon name="chevronRight" size={18} style={{ color: 'var(--bmu)', alignSelf: 'center' }} />
+                  <ChevronRight className="size-[18px] self-center text-bmu" strokeWidth={1.8} />
                 </Link>
               ))}
             </div>
           )}
 
-          <div style={{ marginTop: 'auto' }}>
-            <span className="eyebrow" style={{ color: 'var(--bmu)' }}>Later in {MONTHS[(Number(cursorDate.slice(5, 7)) - 1)]}</span>
-            <div className="stack-sm" style={{ marginTop: 10 }}>
+          <div className="mt-auto">
+            <span className="text-xs font-semibold tracking-[0.01em] text-bmu">
+              Later in {MONTHS[Number(cursorDate.slice(5, 7)) - 1]}
+            </span>
+            <div className="mt-2.5 flex flex-col gap-2.5">
               {monthEvents.slice(0, 3).map((event) => (
-                <Link key={`side-${event.id}`} to={(event.to ?? '/calendar') as never} params={event.params as never} className="row-between" style={{ padding: '8px 0', borderBottom: '1px solid #d9d2c0' }}>
-                  <span style={{ color: 'var(--bmu)' }}>{fmtDayMonth(event.date)}</span>
-                  <span style={{ fontWeight: 600, textAlign: 'right' }}>{event.title}</span>
+                <Link
+                  key={`side-${event.id}`}
+                  to={(event.to ?? '/calendar') as never}
+                  params={event.params as never}
+                  className="flex items-center justify-between gap-3.5 border-b border-[#d9d2c0] py-2"
+                >
+                  <span className="text-bmu">{fmtDayMonth(event.date)}</span>
+                  <span className="text-right font-semibold">{event.title}</span>
                 </Link>
               ))}
             </div>
           </div>
         </div>
       </section>
-    </>
+    </div>
   );
 }

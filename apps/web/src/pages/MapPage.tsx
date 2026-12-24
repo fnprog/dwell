@@ -1,107 +1,140 @@
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
+import { Building2, ChevronRight, Map as MapIcon } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { buttonVariants } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { PageHeader } from '../components/ui';
+import { OsmMap } from '../components/MapArt';
 import { cedi, fmtDate, plural } from '../data/format';
 import { useDwellData } from '../data/derive';
-import { Icon } from '../components/Icon';
-import { OsmMap } from '../components/MapArt';
-import { Loading } from '../components/ui';
 
 export function MapPage() {
   const data = useDwellData();
   const [selected, setSelected] = useState<string | null>(null);
 
-  if (!data) return <Loading />;
+  if (!data) return <p className="p-4 text-sm text-mu">Loading…</p>;
   const located = data.siteInfos.filter((site) => site.site.lat != null && site.site.lng != null);
   const chosen = data.siteInfos.find((site) => site.site.id === selected) ?? data.siteInfos[0];
 
   return (
-    <>
-      <header className="page-header">
-        <div className="page-heading">
-          <h1 className="page-title">Map</h1>
-          <p className="page-subtitle">OpenStreetMap pins · {plural(located.length, 'pinned site')} of {plural(data.sites.length, 'site')} · {plural(data.rooms.length, 'room')} across your patch.</p>
-        </div>
-        <div className="page-actions">
-          <Link to="/sites" className="btn"><Icon name="portfolio" size={17} /> Portfolio</Link>
-        </div>
-      </header>
+    <div className="flex flex-col gap-11 font-sans text-tx max-[900px]:gap-[26px]">
+      <PageHeader
+        title="Map"
+        subtitle={`OpenStreetMap pins · ${plural(located.length, 'pinned site')} of ${plural(data.sites.length, 'site')} · ${plural(data.rooms.length, 'room')} across your patch.`}
+        action={
+          <Link to="/sites" className={buttonVariants()}>
+            <Building2 className="size-[17px]" strokeWidth={1.8} />
+            Portfolio
+          </Link>
+        }
+      />
 
-      <section className="map-page">
-        <div className="map-canvas">
+      <section className="grid grid-cols-[minmax(0,1.6fr)_minmax(320px,1fr)] items-stretch gap-6 max-[900px]:grid-cols-1">
+        <div className="relative min-h-[560px] overflow-hidden rounded-[28px] border border-ln bg-[#13120f] max-[900px]:min-h-[430px]">
           <OsmMap sites={data.siteInfos} selectedId={chosen?.site.id ?? null} onSelect={setSelected} />
           {data.siteInfos.length === 0 && (
-            <div className="map-empty">
-              <span className="ico lg" style={{ background: 'var(--gold)' }}><Icon name="map" size={28} /></span>
-              <b className="d" style={{ fontSize: 28, fontWeight: 800 }}>No pins yet</b>
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-2.5 p-6 text-center text-mu">
+              <span className="flex size-[52px] items-center justify-center rounded-[18px] bg-gold text-ink">
+                <MapIcon className="size-7" strokeWidth={1.8} />
+              </span>
+              <b className="font-display text-[28px] font-extrabold">No pins yet</b>
               <span>Add your first site to see it here.</span>
             </div>
           )}
           {data.siteInfos.length > 0 && located.length === 0 && (
-            <div className="map-empty" style={{ pointerEvents: 'none' }}>
-              <span className="ico lg" style={{ background: 'var(--s3)', color: 'var(--tx)' }}><Icon name="map" size={28} /></span>
-              <b className="d" style={{ fontSize: 28, fontWeight: 800 }}>No pins yet</b>
+            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2.5 p-6 text-center text-mu">
+              <span className="flex size-[52px] items-center justify-center rounded-[18px] bg-s3 text-tx">
+                <MapIcon className="size-7" strokeWidth={1.8} />
+              </span>
+              <b className="font-display text-[28px] font-extrabold">No pins yet</b>
               <span>Edit a site, add its address, and use “Find pin from address”.</span>
             </div>
           )}
-          <div className="map-legend">
-            <span><span className="dot" style={{ background: 'var(--mint)' }} /> Full</span>
-            <span><span className="dot" style={{ background: 'var(--gold)' }} /> Empty room</span>
+          <div className="pointer-events-none absolute bottom-[18px] left-[18px] z-[1000] flex gap-3.5 rounded-full border border-ln bg-[rgba(14,13,11,0.82)] px-4 py-2.5 text-xs font-semibold text-mu">
+            <span className="flex items-center gap-[7px]">
+              <span className="size-2 rounded-full bg-mint" /> Full
+            </span>
+            <span className="flex items-center gap-[7px]">
+              <span className="size-2 rounded-full bg-gold" /> Empty room
+            </span>
           </div>
         </div>
 
-        <div className="map-side">
+        <div className="flex flex-col gap-4 max-[900px]:min-h-0">
           {chosen ? (
             <>
-              <div className="bone" style={{ padding: 26, display: 'flex', flexDirection: 'column', gap: 8 }}>
-                <span className="eyebrow">Selected site</span>
-                <span className="d" style={{ fontSize: 32, fontWeight: 800, lineHeight: 1.05 }}>{chosen.site.name}</span>
-                <span style={{ color: 'var(--bmu)' }}>{chosen.site.address ?? 'No address yet'}</span>
-                <span className="small" style={{ color: 'var(--bmu)' }}>
+              <div className="flex flex-col gap-2 rounded-[28px] bg-bone p-[26px] text-bink">
+                <span className="text-xs font-semibold tracking-[0.01em] text-bmu">Selected site</span>
+                <span className="font-display text-[32px] leading-[1.05] font-extrabold">{chosen.site.name}</span>
+                <span className="text-bmu">{chosen.site.address ?? 'No address yet'}</span>
+                <span className="text-[13px] text-bmu">
                   {chosen.site.lat != null && chosen.site.lng != null
                     ? `${chosen.site.lat.toFixed(6)}, ${chosen.site.lng.toFixed(6)}`
                     : 'No pin yet'}
                 </span>
-                <div className="row-between" style={{ marginTop: 10 }}>
-                  <span style={{ color: 'var(--bmu)' }}>{chosen.occupied} of {chosen.total} rooms let</span>
-                  <span className="pill" style={{ background: 'rgba(26,24,19,.1)' }}>{chosen.net >= 0 ? '+' : ''}{cedi(chosen.net)}/mo</span>
+                <div className="mt-2.5 flex items-center justify-between gap-3.5">
+                  <span className="text-bmu">{chosen.occupied} of {chosen.total} rooms let</span>
+                  <Badge className="bg-[rgba(26,24,19,0.1)] text-bink">
+                    {chosen.net >= 0 ? '+' : ''}{cedi(chosen.net)}/mo
+                  </Badge>
                 </div>
-                <Link to="/sites/$siteId" params={{ siteId: chosen.site.id }} className="btn k" style={{ marginTop: 12 }}>
+                <Link
+                  to="/sites/$siteId"
+                  params={{ siteId: chosen.site.id }}
+                  className={buttonVariants({ variant: 'dark', className: 'mt-3' })}
+                >
                   Open {chosen.site.name}
                 </Link>
               </div>
 
-              <div className="card" style={{ padding: 12 }}>
-                {data.siteInfos.map((site) => (
-                  <button
-                    key={site.site.id}
-                    className={`opt ${site.site.id === chosen.site.id ? 'on' : ''}`}
-                    onClick={() => setSelected(site.site.id)}
-                    style={{ padding: '12px 10px', background: site.site.id === chosen.site.id ? 'var(--s3)' : undefined }}
-                  >
-                    <span className="ico sm" style={{ background: site.vacant > 0 ? 'var(--gold)' : 'var(--mint)' }}>
-                      <Icon name="building" size={18} />
-                    </span>
-                    <span style={{ display: 'flex', flexDirection: 'column', flex: 1, textAlign: 'left' }}>
-                      <b>{site.site.name}</b>
-                      <span className="mu small">
-                        {site.occupied}/{site.total} let · {site.site.lat != null && site.site.lng != null ? 'pinned' : 'no pin'} · {site.lease ? `ends ${fmtDate(site.lease.endDate)}` : 'no lease'}
+              <Card className="p-3">
+                {data.siteInfos.map((site) => {
+                  const active = site.site.id === chosen.site.id;
+                  return (
+                    <button
+                      type="button"
+                      key={site.site.id}
+                      className={[
+                        'flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-[14px] border-0 px-2.5 py-3 text-left transition-colors hover:bg-s3',
+                        active && 'bg-s3',
+                      ].join(' ')}
+                      onClick={() => setSelected(site.site.id)}
+                    >
+                      <span
+                        className={[
+                          'flex size-9 shrink-0 items-center justify-center rounded-xl text-ink',
+                          site.vacant > 0 ? 'bg-gold' : 'bg-mint',
+                        ].join(' ')}
+                      >
+                        <Building2 className="size-[18px]" strokeWidth={1.8} />
                       </span>
-                    </span>
-                    <Icon name="chevronRight" size={16} className="mu" />
-                  </button>
-                ))}
-              </div>
+                      <span className="flex flex-1 flex-col text-left">
+                        <b>{site.site.name}</b>
+                        <span className="text-[13px] text-mu">
+                          {site.occupied}/{site.total} let · {site.site.lat != null && site.site.lng != null ? 'pinned' : 'no pin'} · {site.lease ? `ends ${fmtDate(site.lease.endDate)}` : 'no lease'}
+                        </span>
+                      </span>
+                      <ChevronRight className="size-4 text-mu" strokeWidth={1.8} />
+                    </button>
+                  );
+                })}
+              </Card>
             </>
           ) : (
-            <div className="empty-card">
-              <span className="ico lg" style={{ background: 'var(--s2)', color: 'var(--tx)' }}><Icon name="map" size={28} /></span>
-              <b className="d" style={{ fontSize: 26, color: 'var(--tx)' }}>Nothing on the map yet</b>
+            <div className="flex flex-col items-center gap-3 rounded-[28px] border-[1.5px] border-dashed border-ln px-6 py-11 text-center text-mu">
+              <span className="flex size-[52px] items-center justify-center rounded-[18px] bg-s2 text-tx">
+                <MapIcon className="size-7" strokeWidth={1.8} />
+              </span>
+              <b className="font-display text-[26px] font-bold text-tx">Nothing on the map yet</b>
               <span>Add a site and it will appear here.</span>
-              <Link to="/sites" className="btn g">Add a site</Link>
+              <Link to="/sites" className={buttonVariants({ variant: 'gold' })}>
+                Add a site
+              </Link>
             </div>
           )}
         </div>
       </section>
-    </>
+    </div>
   );
 }

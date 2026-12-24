@@ -1,14 +1,26 @@
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { allocateByWeight, summarizeUnit, todayLocal } from '@subrent/shared';
 import { useState, type FormEvent } from 'react';
+import { ArrowRight, Box, Check, Clock, CreditCard, FileText, MessageCircle, Pencil, Wrench } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { cn } from '@/lib/utils';
 import { UnitForm } from '../components/UnitForm';
-import { BackLink, Empty, FormError, Loading, confirmDelete, useAction } from '../components/ui';
-import { Icon, ProgressRing } from '../components/Icon';
+import { BackLink, Empty, FormError, PageHeader, confirmDelete, useAction } from '../components/ui';
+import { useOverlay } from '../components/overlays';
 import { cedi, fmtDate, initials, money, periodLabel, plural, relativeDays } from '../data/format';
 import { useLeases, usePayments, useScheduleEntries, useSites, useTenancies, useTenants, useUnits } from '../data/hooks';
 import type { Tenancy } from '../data/types';
 import { actions } from '../sync';
-import { useOverlay } from '../components/overlays';
+
+const SECTION_HEAD = 'mb-4 flex items-baseline justify-between gap-3';
+const SECTION_TITLE = 'font-display text-[30px] font-bold tracking-[-0.025em] max-[900px]:text-[25px]';
+const MONEY_ROW = 'grid grid-cols-[repeat(auto-fit,minmax(110px,1fr))] gap-4 max-[900px]:gap-3';
+const FIELD = 'flex flex-col gap-1.5 text-[13px] font-bold';
+const STEP = 'relative flex flex-col pb-5 pl-7 before:absolute before:top-2 before:bottom-[-4px] before:left-[5px] before:w-0.5 before:bg-[#cfc9b8] before:content-[""] last:before:hidden after:absolute after:top-1.5 after:left-0 after:size-3 after:rounded-full after:bg-bink after:content-[""]';
 
 function EndTenancy(props: { tenancy: Tenancy; today: string; onDone: () => void }) {
   const { tenancy, today } = props;
@@ -17,25 +29,31 @@ function EndTenancy(props: { tenancy: Tenancy; today: string; onDone: () => void
 
   return (
     <form
-      className="subform"
+      className="flex flex-col gap-3 rounded-[20px] border border-dashed border-ln bg-s2 p-4"
       onSubmit={async (event) => {
         event.preventDefault();
         if (await run(() => actions.endTenancy(tenancy.id, date))) props.onDone();
       }}
     >
-      <label className="field">
-        <span>Last day in the room</span>
-        <input type="date" value={date} min={tenancy.startDate} max={tenancy.endDate ?? undefined} onChange={(e) => setDate(e.target.value)} required />
-        <span className="hint">The room counts as vacant from the next day. Rent periods that start after this date are removed.</span>
-      </label>
+      <div className={FIELD}>
+        <Label htmlFor="end-tenancy-date">Last day in the room</Label>
+        <Input
+          id="end-tenancy-date"
+          type="date"
+          value={date}
+          min={tenancy.startDate}
+          max={tenancy.endDate ?? undefined}
+          onChange={(e) => setDate(e.target.value)}
+          required
+        />
+        <span className="text-xs font-normal text-mu">
+          The room counts as vacant from the next day. Rent periods that start after this date are removed.
+        </span>
+      </div>
       <FormError message={error} />
-      <div className="two">
-        <button type="button" className="btn" onClick={props.onDone}>
-          Cancel
-        </button>
-        <button className="btn g" disabled={busy}>
-          End tenancy
-        </button>
+      <div className="grid grid-cols-2 gap-3">
+        <Button type="button" onClick={props.onDone}>Cancel</Button>
+        <Button type="submit" variant="gold" disabled={busy}>End tenancy</Button>
       </div>
     </form>
   );
@@ -56,7 +74,9 @@ export function UnitDetail() {
   const { error, run } = useAction();
   const { openAdd } = useOverlay();
 
-  if (!units || !leases || !sites || !tenancies || !tenants || !entries || !payments) return <Loading />;
+  if (!units || !leases || !sites || !tenancies || !tenants || !entries || !payments) {
+    return <p className="p-4 text-sm text-mu">Loading…</p>;
+  }
   const unit = units.find((u) => u.id === unitId);
   if (!unit) {
     return (
@@ -80,7 +100,6 @@ export function UnitDetail() {
   const share = allocateByWeight(lease.rentAmount, siblings.map((s) => s.allocationWeight))[siblings.findIndex((s) => s.id === unit.id)] ?? 0;
   const monthlyCost = Math.round(share / lease.periodMonths);
   const monthlyRent = current ? Math.round(current.rentAmount / current.periodMonths) : 0;
-  const net = monthlyRent - monthlyCost;
   const offMarket = unit.status === 'off_market';
   const currentEntries = current ? entries.filter((entry) => entry.tenancyId === current.id).sort((a, b) => b.dueDate.localeCompare(a.dueDate)) : [];
   const paidEntries = new Set(payments.map((p) => p.scheduleEntryId).filter(Boolean));
@@ -90,185 +109,270 @@ export function UnitDetail() {
   const elapsed = current?.endDate ? Math.max(0, Math.min(1, 1 - (daysLeft ?? 0) / totalDays)) : 0;
 
   return (
-    <>
+    <div className="flex flex-col gap-11 font-sans text-tx max-[900px]:gap-[26px]">
       <h2 className="sr-only">Current tenant</h2>
-      <header className="page-header">
-        <div className="page-heading">
-          <Link to="/sites/$siteId" params={{ siteId: lease.siteId }} className="back-link">
-            <Icon name="chevronLeft" size={16} /> {site?.name ?? 'Site'}
-          </Link>
-          <h1 className="page-title">{unit.name}</h1>
-          <p className="page-subtitle">{site?.name} · {unit.name} · {current ? `let to ${tenant?.name}` : 'empty'}</p>
-        </div>
-        <div className="page-actions">
-          {tenant?.phone && (
-            <a className="btn" href={`https://wa.me/${tenant.phone.replace(/\D/g, '')}`} target="_blank" rel="noreferrer">
-              <Icon name="message" size={17} /> Message {tenant.name.split(' ')[0]}
-            </a>
-          )}
-          {current && (
-            <button className="btn g" onClick={() => openAdd('payment')}>
-              <Icon name="card" size={18} /> Log payment
-            </button>
-          )}
-          <button className="btn" onClick={() => setEditing((open) => !open)}>
-            <Icon name="edit" size={17} /> {editing ? 'Close' : 'Edit'}
-          </button>
-        </div>
-      </header>
+      <PageHeader
+        back={<BackLink to="/sites/$siteId" params={{ siteId: lease.siteId }}>{site?.name ?? 'Site'}</BackLink>}
+        title={unit.name}
+        subtitle={`${site?.name} · ${unit.name} · ${current ? `let to ${tenant?.name}` : 'empty'}`}
+        action={
+          <>
+            {tenant?.phone && (
+              <a
+                className={buttonVariants()}
+                href={`https://wa.me/${tenant.phone.replace(/\D/g, '')}`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                <MessageCircle className="size-[17px]" strokeWidth={1.8} /> Message {tenant.name.split(' ')[0]}
+              </a>
+            )}
+            {current && (
+              <Button variant="gold" onClick={() => openAdd('payment')}>
+                <CreditCard className="size-[18px]" strokeWidth={1.8} /> Log payment
+              </Button>
+            )}
+            <Button onClick={() => setEditing((open) => !open)}>
+              <Pencil className="size-[17px]" strokeWidth={1.8} /> {editing ? 'Close' : 'Edit'}
+            </Button>
+          </>
+        }
+      />
 
       {editing && <UnitForm leaseId={lease.id} unit={unit} onDone={() => setEditing(false)} />}
 
       {current && tenant ? (
-        <section className="room-hero">
-          <div className="card" style={{ padding: 32, display: 'flex', flexDirection: 'column', gap: 22 }}>
-            <div className="row">
-              <span className="avatar lg">{initials(tenant.name).slice(0, 1)}</span>
-              <span style={{ display: 'flex', flexDirection: 'column' }}>
-                <Link to="/tenants/$tenantId" params={{ tenantId: tenant.id }} className="d" style={{ fontSize: 30, fontWeight: 700, lineHeight: 1.1 }} aria-label={tenant.name}>
+        <section className="grid grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] gap-6 max-[900px]:grid-cols-1">
+          <Card className="flex flex-col gap-[22px] p-8">
+            <div className="flex items-center gap-3.5">
+              <span className="flex size-[72px] shrink-0 items-center justify-center rounded-full bg-gold font-display text-[32px] font-extrabold text-ink">
+                {initials(tenant.name).slice(0, 1)}
+              </span>
+              <span className="flex flex-col">
+                <Link
+                  to="/tenants/$tenantId"
+                  params={{ tenantId: tenant.id }}
+                  className="font-display text-[30px] leading-[1.1] font-bold"
+                  aria-label={tenant.name}
+                >
                   {tenant.name}
                 </Link>
-                <span className="mu">Moved in {fmtDate(current.startDate)}</span>
+                <span className="text-mu">Moved in {fmtDate(current.startDate)}</span>
               </span>
-              <span className={`pill ${due ? 'warn' : 'ok'}`} style={{ marginLeft: 'auto' }}>{due ? 'Rent due' : 'Paid up'}</span>
+              <Badge tone={due ? 'warn' : 'ok'} className="ml-auto">{due ? 'Rent due' : 'Paid up'}</Badge>
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <div className="row-between wrap">
-                <span className="d n" style={{ fontSize: 44, fontWeight: 800, lineHeight: 1 }}>{daysLeft} days left</span>
-                <span className="mu">Ends {fmtDate(current.endDate)}</span>
+            <div className="flex flex-col gap-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-3.5">
+                <span className="font-display text-[44px] leading-none font-extrabold tabular-nums">{daysLeft} days left</span>
+                <span className="text-mu">Ends {fmtDate(current.endDate)}</span>
               </div>
-              <div className="bar" style={{ height: 14 }} role="img" aria-label={`Tenancy ${Math.round(elapsed * 100)} percent done`}>
-                <i style={{ width: `${Math.max(2, elapsed * 100)}%`, background: 'var(--gold)' }} />
+              <div
+                className="flex h-3.5 overflow-hidden rounded-full bg-s3"
+                role="img"
+                aria-label={`Tenancy ${Math.round(elapsed * 100)} percent done`}
+              >
+                <i
+                  className="block h-full rounded-full transition-[width] duration-500 ease-[cubic-bezier(0.2,0.9,0.2,1)]"
+                  style={{ width: `${Math.max(2, elapsed * 100)}%`, background: 'var(--gold)' }}
+                />
               </div>
             </div>
-            <div className="site-money-row">
-              <span><span className="mu">Rent</span><b className="d n">{cedi(current.rentAmount)}</b><span className="mu" style={{ fontSize: 13 }}>every {periodLabel(current.periodMonths)}</span></span>
-              <span><span className="mu">Per month</span><b className="d n">{cedi(monthlyRent)}</b></span>
-              <span><span className="mu">Room costs</span><b className="d n" style={{ color: 'var(--coral)' }}>{cedi(monthlyCost)}</b></span>
+            <div className={MONEY_ROW}>
+              <span className="flex min-w-0 flex-col gap-0.5">
+                <span className="text-mu">Rent</span>
+                <b className="font-display text-[21px] leading-[1.15] font-extrabold tabular-nums">{cedi(current.rentAmount)}</b>
+                <span className="text-[13px] text-mu">every {periodLabel(current.periodMonths)}</span>
+              </span>
+              <span className="flex min-w-0 flex-col gap-0.5">
+                <span className="text-mu">Per month</span>
+                <b className="font-display text-[21px] leading-[1.15] font-extrabold tabular-nums">{cedi(monthlyRent)}</b>
+              </span>
+              <span className="flex min-w-0 flex-col gap-0.5">
+                <span className="text-mu">Room costs</span>
+                <b className="font-display text-[21px] leading-[1.15] font-extrabold tabular-nums" style={{ color: 'var(--coral)' }}>{cedi(monthlyCost)}</b>
+              </span>
             </div>
-            <div className="row wrap">
-              <button className="btn" onClick={() => openAdd('payment')}><Icon name="card" size={17} /> Log payment</button>
-              <Link to="/units/$unitId/tenancies/new" params={{ unitId: unit.id }} className="btn">Book the next tenant</Link>
-              <Link to="/tenancies/$tenancyId/edit" params={{ tenancyId: current.id }} className="btn">Edit terms</Link>
-              <button className="btn danger" onClick={() => setEnding(true)}>Tenant is leaving</button>
-              <Link to="/tenants/$tenantId" params={{ tenantId: tenant.id }} className="btn">Open profile</Link>
+            <div className="flex flex-wrap gap-3.5">
+              <Button onClick={() => openAdd('payment')}>
+                <CreditCard className="size-[17px]" strokeWidth={1.8} /> Log payment
+              </Button>
+              <Link to="/units/$unitId/tenancies/new" params={{ unitId: unit.id }} className={buttonVariants()}>
+                Book the next tenant
+              </Link>
+              <Link to="/tenancies/$tenancyId/edit" params={{ tenancyId: current.id }} className={buttonVariants()}>
+                Edit terms
+              </Link>
+              <Button variant="danger" onClick={() => setEnding(true)}>Tenant is leaving</Button>
+              <Link to="/tenants/$tenantId" params={{ tenantId: tenant.id }} className={buttonVariants()}>
+                Open profile
+              </Link>
             </div>
             {ending && <EndTenancy tenancy={current} today={today} onDone={() => setEnding(false)} />}
-          </div>
+          </Card>
 
-          <div className="bone" style={{ padding: 28, display: 'flex', flexDirection: 'column', gap: 16 }}>
-            <h2 className="d" style={{ fontSize: 28, fontWeight: 800 }}>What happens next</h2>
-            <div className="timeline" style={{ flex: 1 }}>
-              <div className="step"><span style={{ fontWeight: 700 }}>{fmtDate(current.startDate)}</span><span style={{ color: 'var(--bmu)' }}>{tenant.name} moved in</span></div>
-              <div className="step"><span style={{ fontWeight: 700 }}>{current.endDate ? fmtDate(`${current.endDate.slice(0, 8)}14`) : '—'}</span><span style={{ color: 'var(--bmu)' }}>WhatsApp: are you staying?</span></div>
-              <div className="step next"><span style={{ fontWeight: 700 }}>{fmtDate(current.endDate)}</span><span style={{ color: 'var(--bmu)' }}>Tenancy ends</span></div>
+          <div className="flex flex-col gap-4 rounded-[28px] bg-bone p-7 text-bink">
+            <h2 className="font-display text-[28px] font-extrabold">What happens next</h2>
+            <div className="flex flex-1 flex-col">
+              <div className={STEP}>
+                <span className="font-bold">{fmtDate(current.startDate)}</span>
+                <span className="text-bmu">{tenant.name} moved in</span>
+              </div>
+              <div className={STEP}>
+                <span className="font-bold">{current.endDate ? fmtDate(`${current.endDate.slice(0, 8)}14`) : '—'}</span>
+                <span className="text-bmu">WhatsApp: are you staying?</span>
+              </div>
+              <div className={cn(STEP, 'after:bg-gold after:shadow-[0_0_0_4px_#ffe2a1]')}>
+                <span className="font-bold">{fmtDate(current.endDate)}</span>
+                <span className="text-bmu">Tenancy ends</span>
+              </div>
             </div>
-            <Link to="/reminders" className="btn k" style={{ marginTop: 'auto' }}>Set a reminder</Link>
+            <Link to="/reminders" className={buttonVariants({ variant: 'dark', className: 'mt-auto' })}>
+              Set a reminder
+            </Link>
           </div>
         </section>
       ) : (
-        <section className="bone" style={{ padding: 32, display: 'flex', flexDirection: 'column', gap: 16 }}>
-          <div className="row-between">
-            <span className={`pill ${offMarket ? '' : 'warn'}`}>{offMarket ? 'Off the market' : 'Empty room'}</span>
-            <span className="mu">{summary.state === 'vacant' ? `${plural(summary.vacantDays, 'day')} empty` : summary.state === 'off_market' ? 'Not lettable' : 'Lease not started'}</span>
+        <section className="flex flex-col gap-4 rounded-[28px] bg-bone p-8 text-bink">
+          <div className="flex items-center justify-between gap-3.5">
+            <Badge tone={offMarket ? 'default' : 'warn'}>{offMarket ? 'Off the market' : 'Empty room'}</Badge>
+            <span className="text-mu">
+              {summary.state === 'vacant' ? `${plural(summary.vacantDays, 'day')} empty` : summary.state === 'off_market' ? 'Not lettable' : 'Lease not started'}
+            </span>
           </div>
-          <h2 className="d" style={{ fontSize: 'clamp(36px, 4vw, 56px)', fontWeight: 800, lineHeight: 1.02 }}>
+          <h2 className="font-display text-[clamp(36px,4vw,56px)] leading-[1.02] font-extrabold">
             {offMarket ? 'This room is resting.' : summary.vacantDays === 0 ? 'Empty from today.' : `Empty ${plural(summary.vacantDays, 'day')}, since ${fmtDate(summary.vacantSince)}.`}
           </h2>
-          <p style={{ color: 'var(--bmu)' }}>
+          <p className="text-bmu">
             The room costs {cedi(monthlyCost)} a month while it sits empty. Book the next tenant early.
           </p>
           {!offMarket && (
-            <Link to="/units/$unitId/tenancies/new" params={{ unitId: unit.id }} className="btn k" style={{ alignSelf: 'flex-start' }}>
+            <Link
+              to="/units/$unitId/tenancies/new"
+              params={{ unitId: unit.id }}
+              className={buttonVariants({ variant: 'dark', className: 'self-start' })}
+            >
               Start a tenancy
             </Link>
           )}
-          {offMarket && <p style={{ color: 'var(--bmu)' }}>This room is off the market. Put it back to rent it out.</p>}
+          {offMarket && <p className="text-bmu">This room is off the market. Put it back to rent it out.</p>}
         </section>
       )}
 
       {current && (
-        <section className="room-actions">
-          <Link to="/inventory" className="card room-action">
-            <span className="ico" style={{ background: 'var(--sky)' }}><Icon name="box" size={22} /></span>
-            <span><b>Inventory</b><span className="mu small">What is in this room</span></span>
-            <Icon name="arrowRight" size={18} className="mu" style={{ marginLeft: 'auto' }} />
-          </Link>
-          <Link to="/contract" className="card room-action">
-            <span className="ico" style={{ background: 'var(--gold)' }}><Icon name="document" size={22} /></span>
-            <span><b>Contract</b><span className="mu small">Signed tenancy agreement</span></span>
-            <Icon name="arrowRight" size={18} className="mu" style={{ marginLeft: 'auto' }} />
-          </Link>
-          <Link to="/issues" className="card room-action">
-            <span className="ico" style={{ background: 'var(--coral)' }}><Icon name="wrench" size={22} /></span>
-            <span><b>Issues</b><span className="mu small">Repairs and complaints</span></span>
-            <Icon name="arrowRight" size={18} className="mu" style={{ marginLeft: 'auto' }} />
-          </Link>
+        <section className="grid grid-cols-3 gap-4 max-[900px]:grid-cols-1">
+          {[
+            { to: '/inventory', icon: Box, tone: 'bg-sky', title: 'Inventory', sub: 'What is in this room' },
+            { to: '/contract', icon: FileText, tone: 'bg-gold', title: 'Contract', sub: 'Signed tenancy agreement' },
+            { to: '/issues', icon: Wrench, tone: 'bg-coral', title: 'Issues', sub: 'Repairs and complaints' },
+          ].map((item) => {
+            const ActionIcon = item.icon;
+            return (
+              <Link
+                key={item.to}
+                to={item.to as never}
+                className="flex items-center gap-3.5 rounded-[28px] border border-ln bg-s1 px-5 py-[18px] transition-[transform,border-color] duration-200 ease-[var(--ease)] hover:-translate-y-[3px] hover:border-[#4b473d]"
+              >
+                <span className={cn('flex size-11 shrink-0 items-center justify-center rounded-2xl text-ink', item.tone)}>
+                  <ActionIcon className="size-[22px]" strokeWidth={1.8} />
+                </span>
+                <span className="flex min-w-0 flex-col">
+                  <b>{item.title}</b>
+                  <span className="text-[13px] text-mu">{item.sub}</span>
+                </span>
+                <ArrowRight className="ml-auto size-[18px] shrink-0 text-mu" strokeWidth={1.8} />
+              </Link>
+            );
+          })}
         </section>
       )}
 
       {current && (
         <section>
-          <div className="section-head"><h2>Rent history</h2></div>
+          <div className={SECTION_HEAD}>
+            <h2 className={SECTION_TITLE}>Rent history</h2>
+          </div>
           {currentEntries.length === 0 ? (
             <Empty>No rent scheduled yet.</Empty>
           ) : (
-            <div className="card" style={{ padding: 8 }}>
+            <Card className="p-2">
               {currentEntries.map((entry, index) => {
                 const paid = paidEntries.has(entry.id);
                 return (
-                  <div key={entry.id} className="row-between" style={{ padding: '14px 16px', borderTop: index === 0 ? 0 : '1px solid var(--ln)' }}>
-                    <span className="row">
-                      <span className="ico sm" style={{ background: paid ? 'var(--mint)' : entry.dueDate < today ? 'var(--coral)' : 'var(--s2)', color: paid || entry.dueDate < today ? 'var(--ink)' : 'var(--tx)' }}>
-                        <Icon name={paid ? 'check' : 'clock'} size={17} />
+                  <div
+                    key={entry.id}
+                    className={cn('flex items-center justify-between gap-3.5 px-4 py-3.5', index > 0 && 'border-t border-ln')}
+                  >
+                    <span className="flex items-center gap-3.5">
+                      <span
+                        className="flex size-9 items-center justify-center rounded-xl"
+                        style={{
+                          background: paid ? 'var(--mint)' : entry.dueDate < today ? 'var(--coral)' : 'var(--s2)',
+                          color: paid || entry.dueDate < today ? 'var(--ink)' : 'var(--tx)',
+                        }}
+                      >
+                        {paid ? (
+                          <Check className="size-[17px]" strokeWidth={1.8} />
+                        ) : (
+                          <Clock className="size-[17px]" strokeWidth={1.8} />
+                        )}
                       </span>
-                      <span style={{ display: 'flex', flexDirection: 'column' }}>
+                      <span className="flex flex-col">
                         <b>{fmtDate(entry.dueDate)}</b>
-                        <span className="mu small">{paid ? 'Paid' : entry.dueDate < today ? 'Overdue' : relativeDays(entry.dueDate, today)}</span>
+                        <span className="text-[13px] text-mu">
+                          {paid ? 'Paid' : entry.dueDate < today ? 'Overdue' : relativeDays(entry.dueDate, today)}
+                        </span>
                       </span>
                     </span>
-                    <b className="n">{money(entry.amountDue)}</b>
+                    <b className="tabular-nums">{money(entry.amountDue)}</b>
                   </div>
                 );
               })}
-            </div>
+            </Card>
           )}
         </section>
       )}
 
       <section>
-        <div className="section-head"><h2>History</h2></div>
+        <div className={SECTION_HEAD}>
+          <h2 className={SECTION_TITLE}>History</h2>
+        </div>
         {mine.length === 0 ? (
           <Empty>No tenants yet.</Empty>
         ) : (
-          <ul className="list">
+          <ul className="m-0 flex list-none flex-col gap-3 p-0">
             {mine.map((t) => {
               const isCurrent = t.id === current?.id;
               const upcoming = t.startDate > today;
               return (
-                <li key={t.id} className="card">
-                  <div className="row">
-                    <span className="avatar">{initials(tenantById.get(t.tenantId)?.name ?? '?').slice(0, 1)}</span>
-                    <div>
-                      <div className="title">{tenantById.get(t.tenantId)?.name ?? 'Tenant'}</div>
-                      <div className="muted small">{fmtDate(t.startDate)} to {fmtDate(t.endDate)}</div>
-                      <div className="muted small">{money(t.rentAmount)} every {periodLabel(t.periodMonths)}</div>
+                <li key={t.id}>
+                  <Card className="p-6">
+                    <div className="flex items-center gap-3.5">
+                      <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-gold font-display font-extrabold text-ink">
+                        {initials(tenantById.get(t.tenantId)?.name ?? '?').slice(0, 1)}
+                      </span>
+                      <div>
+                        <div className="font-semibold">{tenantById.get(t.tenantId)?.name ?? 'Tenant'}</div>
+                        <div className="text-[13px] text-mu">{fmtDate(t.startDate)} to {fmtDate(t.endDate)}</div>
+                        <div className="text-[13px] text-mu">{money(t.rentAmount)} every {periodLabel(t.periodMonths)}</div>
+                      </div>
+                      <Badge tone={isCurrent ? 'ok' : upcoming ? 'warn' : 'default'} className="ml-auto">
+                        {isCurrent ? 'Current' : upcoming ? 'Upcoming' : 'Past'}
+                      </Badge>
                     </div>
-                    <span className={`pill ${isCurrent ? 'ok' : upcoming ? 'warn' : ''}`} style={{ marginLeft: 'auto' }}>{isCurrent ? 'Current' : upcoming ? 'Upcoming' : 'Past'}</span>
-                  </div>
-                  <div className="two top-gap">
-                    <Link to="/tenancies/$tenancyId/edit" params={{ tenancyId: t.id }} className="btn">
-                      Edit
-                    </Link>
-                    <button
-                      className="btn danger"
-                      onClick={() => {
-                        if (confirmDelete('this tenancy and its rent schedule')) void run(() => actions.removeTenancy(t.id));
-                      }}
-                    >
-                      Delete
-                    </button>
-                  </div>
+                    <div className="mt-2.5 grid grid-cols-2 gap-3">
+                      <Link to="/tenancies/$tenancyId/edit" params={{ tenancyId: t.id }} className={buttonVariants()}>
+                        Edit
+                      </Link>
+                      <Button
+                        variant="danger"
+                        onClick={() => {
+                          if (confirmDelete('this tenancy and its rent schedule')) void run(() => actions.removeTenancy(t.id));
+                        }}
+                      >
+                        Delete
+                      </Button>
+                    </div>
+                  </Card>
                 </li>
               );
             })}
@@ -277,15 +381,21 @@ export function UnitDetail() {
       </section>
 
       <FormError message={error} />
-      <div className="stack">
-        <button className="btn" style={{ alignSelf: 'flex-start' }} onClick={() => void run(() => actions.setOffMarket(unit.id, !offMarket))} disabled={Boolean(current) && !offMarket}>
+      <div className="flex flex-col gap-4">
+        <Button
+          className="self-start"
+          onClick={() => void run(() => actions.setOffMarket(unit.id, !offMarket))}
+          disabled={Boolean(current) && !offMarket}
+        >
           {offMarket ? 'Put back on the market' : 'Take off the market'}
-        </button>
-        {current && !offMarket && <p className="muted small">End the current tenancy before taking this room off the market.</p>}
+        </Button>
+        {current && !offMarket && (
+          <p className="text-[13px] text-mu">End the current tenancy before taking this room off the market.</p>
+        )}
         {!current && !offMarket && (
-          <button
-            className="btn danger"
-            style={{ alignSelf: 'flex-start' }}
+          <Button
+            variant="danger"
+            className="self-start"
             onClick={async () => {
               if (!confirmDelete(unit.name)) return;
               const done = await run(async () => {
@@ -296,9 +406,9 @@ export function UnitDetail() {
             }}
           >
             Delete room
-          </button>
+          </Button>
         )}
       </div>
-    </>
+    </div>
   );
 }

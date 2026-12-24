@@ -15,6 +15,13 @@
       "when": 1793971362822,
       "tag": "0001_site_coords",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798150670096,
+      "tag": "0002_gorgeous_doctor_octopus",
+      "breakpoints": true
     }
   ]
 }

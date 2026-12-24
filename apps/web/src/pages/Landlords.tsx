@@ -1,4 +1,7 @@
 import { useState, type FormEvent } from 'react';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
 import { BackLink, Empty, Field, FormError, Loading, PageHeader, confirmDelete, useAction } from '../components/ui';
 import { plural } from '../data/format';
 import { useLandlords, useLeases } from '../data/hooks';
@@ -26,20 +29,20 @@ function LandlordForm(props: { landlord?: Landlord; onDone?: () => void }) {
   }
 
   return (
-    <form className="card form" onSubmit={submit}>
+    <form className="flex flex-col gap-3.5" onSubmit={submit}>
       <Field label="Name">
-        <input value={name} onChange={(e) => setName(e.target.value)} required />
+        <Input value={name} onChange={(e) => setName(e.target.value)} required />
       </Field>
       <Field label="Phone">
-        <input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" placeholder="Optional" />
+        <Input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" placeholder="Optional" />
       </Field>
       <Field label="Notes">
-        <input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Optional" />
+        <Input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Optional" />
       </Field>
       <FormError message={error} />
-      <button className="primary" disabled={busy}>
+      <Button type="submit" variant="gold" size="lg" disabled={busy}>
         {landlord ? 'Save landlord' : 'Add landlord'}
-      </button>
+      </Button>
     </form>
   );
 }
@@ -55,57 +58,61 @@ export function LandlordsPage() {
   const sorted = [...landlords].sort((a, b) => a.name.localeCompare(b.name));
 
   return (
-    <>
+    <div className="flex flex-col gap-11 font-sans text-tx max-[900px]:gap-[26px]">
       <PageHeader
         back={<BackLink to="/more">More</BackLink>}
         title="Landlords"
         subtitle="The people you lease from."
         action={
-          <button className="ghost" onClick={() => setAdding((open) => !open)}>
+          <Button onClick={() => setAdding((open) => !open)}>
             {adding ? 'Close' : 'Add landlord'}
-          </button>
+          </Button>
         }
       />
-      {adding && <LandlordForm onDone={() => setAdding(false)} />}
+      {adding && (
+        <Card className="p-6">
+          <LandlordForm onDone={() => setAdding(false)} />
+        </Card>
+      )}
       <FormError message={error} />
 
       {sorted.length === 0 ? (
         <Empty>No landlords yet. You can also add one while creating a lease.</Empty>
       ) : (
-        <ul className="list">
+        <ul className="m-0 flex list-none flex-col gap-3 p-0">
           {sorted.map((landlord) => {
             const count = leases.filter((l) => l.landlordId === landlord.id).length;
             return (
-              <li key={landlord.id} className="card">
-                {editingId === landlord.id ? (
-                  <LandlordForm landlord={landlord} onDone={() => setEditingId(null)} />
-                ) : (
-                  <>
-                    <div className="title">{landlord.name}</div>
-                    <div className="muted small">
-                      {landlord.phone ?? 'No phone'} · {plural(count, 'lease')}
-                    </div>
-                    {landlord.notes && <div className="muted small">{landlord.notes}</div>}
-                    <div className="two top-gap">
-                      <button className="ghost" onClick={() => setEditingId(landlord.id)}>
-                        Edit
-                      </button>
-                      <button
-                        className="ghost danger"
-                        onClick={() => {
-                          if (confirmDelete(landlord.name)) void run(() => actions.removeLandlord(landlord.id));
-                        }}
-                      >
-                        Delete
-                      </button>
-                    </div>
-                  </>
-                )}
+              <li key={landlord.id}>
+                <Card className="p-6">
+                  {editingId === landlord.id ? (
+                    <LandlordForm landlord={landlord} onDone={() => setEditingId(null)} />
+                  ) : (
+                    <>
+                      <div className="font-semibold">{landlord.name}</div>
+                      <div className="text-[13px] text-mu">
+                        {landlord.phone ?? 'No phone'} · {plural(count, 'lease')}
+                      </div>
+                      {landlord.notes && <div className="text-[13px] text-mu">{landlord.notes}</div>}
+                      <div className="mt-2.5 grid grid-cols-2 gap-3">
+                        <Button onClick={() => setEditingId(landlord.id)}>Edit</Button>
+                        <Button
+                          variant="danger"
+                          onClick={() => {
+                            if (confirmDelete(landlord.name)) void run(() => actions.removeLandlord(landlord.id));
+                          }}
+                        >
+                          Delete
+                        </Button>
+                      </div>
+                    </>
+                  )}
+                </Card>
               </li>
             );
           })}
         </ul>
       )}
-    </>
+    </div>
   );
 }

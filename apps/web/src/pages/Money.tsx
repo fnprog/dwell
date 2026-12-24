@@ -1,10 +1,15 @@
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
-import { cedi, fmtDate, fmtDayMonth, monthKey, relativeDays } from '../data/format';
-import { useDwellData } from '../data/derive';
-import { Icon } from '../components/Icon';
+import { Check, Clock, CreditCard, Download, FileText, Plus } from 'lucide-react';
+import { buttonVariants } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Segmented } from '@/components/ui/segmented';
+import { cn } from '@/lib/utils';
+import { PageHeader } from '../components/ui';
 import { useOverlay } from '../components/overlays';
-import { Loading } from '../components/ui';
+import { cedi, fmtDate, fmtDayMonth, relativeDays } from '../data/format';
+import { useDwellData } from '../data/derive';
 
 const CATEGORY_LABEL: Record<string, string> = {
   maintenance: 'Maintenance',
@@ -19,7 +24,7 @@ export function MoneyPage() {
   const [filter, setFilter] = useState<'all' | 'in' | 'out'>('all');
   const { openAdd } = useOverlay();
 
-  if (!data) return <Loading />;
+  if (!data) return <p className="p-4 text-sm text-mu">Loading…</p>;
 
   const totalIn = data.payments.filter((p) => p.direction === 'in').reduce((sum, p) => sum + p.amount, 0);
   const totalOut = data.expenses.reduce((sum, e) => sum + e.amount, 0);
@@ -91,75 +96,120 @@ export function MoneyPage() {
   ).sort((a, b) => b[1] - a[1]);
   const categoryTotal = categories.reduce((sum, [, value]) => sum + value, 0);
 
-  return (
-    <>
-      <header className="page-header">
-        <div className="page-heading">
-          <h1 className="page-title">Money</h1>
-          <p className="page-subtitle">Every cedi in and out, tied back to the room.</p>
-        </div>
-        <div className="page-actions">
-          <div className="seg" role="group" aria-label="Filter">
-            <button className={filter === 'all' ? 'on' : ''} onClick={() => setFilter('all')}>All</button>
-            <button className={filter === 'in' ? 'on' : ''} onClick={() => setFilter('in')}>In</button>
-            <button className={filter === 'out' ? 'on' : ''} onClick={() => setFilter('out')}>Out</button>
-          </div>
-          <button className="btn" onClick={() => window.print()}><Icon name="download" size={17} /> Statement</button>
-          <button className="btn" onClick={() => openAdd('expense')}>Add expense</button>
-          <button className="btn g" onClick={() => openAdd('payment')}><Icon name="plus" size={17} strokeWidth={2.4} /> Log payment</button>
-        </div>
-      </header>
+  const sectionHead = 'mb-4 flex items-baseline justify-between gap-3';
+  const sectionTitle = 'font-display text-[30px] font-bold tracking-[-0.025em] max-[900px]:text-[25px]';
+  const bar = 'flex overflow-hidden rounded-full bg-s3';
 
-      <section className="money-top">
-        <div className="card" style={{ padding: 32, display: 'flex', flexDirection: 'column', gap: 22 }}>
-          <div style={{ display: 'flex', flexDirection: 'column' }}>
-            <span className="mu">Net so far</span>
-            <span className="d n" style={{ fontSize: 'clamp(52px, 6vw, 84px)', fontWeight: 800, lineHeight: 1, color: net >= 0 ? 'var(--mint)' : 'var(--coral)' }}>
+  return (
+    <div className="flex flex-col gap-11 font-sans text-tx max-[900px]:gap-[26px]">
+      <PageHeader
+        title="Money"
+        subtitle="Every cedi in and out, tied back to the room."
+        action={
+          <>
+            <Segmented
+              ariaLabel="Filter"
+              value={filter}
+              onChange={setFilter}
+              options={[
+                { value: 'all', label: 'All' },
+                { value: 'in', label: 'In' },
+                { value: 'out', label: 'Out' },
+              ]}
+              className="max-[900px]:basis-full max-[900px]:justify-center max-[900px]:[&>button]:flex-1"
+            />
+            <Button onClick={() => window.print()} className="max-[900px]:flex-1">
+              <Download className="size-[17px]" strokeWidth={1.8} />
+              Statement
+            </Button>
+            <Button onClick={() => openAdd('expense')} className="max-[900px]:flex-1">Add expense</Button>
+            <Button variant="gold" onClick={() => openAdd('payment')} className="max-[900px]:flex-1">
+              <Plus className="size-[17px]" strokeWidth={2.4} />
+              Log payment
+            </Button>
+          </>
+        }
+      />
+
+      <section className="grid grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] items-stretch gap-6 max-[900px]:grid-cols-1">
+        <Card className="gap-[22px] p-8">
+          <div className="flex flex-col">
+            <span className="text-mu">Net so far</span>
+            <span
+              className="font-display text-[clamp(52px,6vw,84px)] leading-none font-extrabold tabular-nums"
+              style={{ color: net >= 0 ? 'var(--mint)' : 'var(--coral)' }}
+            >
               {net >= 0 ? '+' : '−'}{cedi(Math.abs(net))}
             </span>
           </div>
-          <div className="bar" style={{ height: 14 }} role="img" aria-label={`Rent covers ${cover} percent of costs`}>
-            <i style={{ width: `${Math.min(100, cover)}%`, background: 'var(--mint)' }} />
+          <div
+            className={cn(bar, 'h-3.5')}
+            role="img"
+            aria-label={`Rent covers ${cover} percent of costs`}
+          >
+            <i
+              className="block h-full rounded-full transition-[width] duration-500 ease-[cubic-bezier(0.2,0.9,0.2,1)]"
+              style={{ width: `${Math.min(100, cover)}%`, background: 'var(--mint)' }}
+            />
           </div>
-          <div className="site-money-row">
-            <span><span className="mu">Money in</span><b className="d n" style={{ color: 'var(--mint)' }}>{cedi(totalIn)}</b></span>
-            <span><span className="mu">Money out</span><b className="d n">{cedi(totalOut)}</b></span>
-            <span><span className="mu">Rent covers</span><b className="d n">{cover}%</b></span>
-            <span><span className="mu">Outstanding</span><b className="d n" style={{ color: data.rentOutstanding > 0 ? 'var(--coral)' : undefined }}>{cedi(data.rentOutstanding)}</b></span>
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(110px,1fr))] gap-4 max-[900px]:gap-3">
+            <span className="flex min-w-0 flex-col gap-0.5">
+              <span className="text-mu">Money in</span>
+              <b className="font-display text-[21px] leading-[1.15] font-extrabold tabular-nums" style={{ color: 'var(--mint)' }}>{cedi(totalIn)}</b>
+            </span>
+            <span className="flex min-w-0 flex-col gap-0.5">
+              <span className="text-mu">Money out</span>
+              <b className="font-display text-[21px] leading-[1.15] font-extrabold tabular-nums">{cedi(totalOut)}</b>
+            </span>
+            <span className="flex min-w-0 flex-col gap-0.5">
+              <span className="text-mu">Rent covers</span>
+              <b className="font-display text-[21px] leading-[1.15] font-extrabold tabular-nums">{cover}%</b>
+            </span>
+            <span className="flex min-w-0 flex-col gap-0.5">
+              <span className="text-mu">Outstanding</span>
+              <b
+                className="font-display text-[21px] leading-[1.15] font-extrabold tabular-nums"
+                style={{ color: data.rentOutstanding > 0 ? 'var(--coral)' : undefined }}
+              >
+                {cedi(data.rentOutstanding)}
+              </b>
+            </span>
           </div>
-        </div>
+        </Card>
 
-        <div className="bone" style={{ padding: 28, display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <span style={{ fontWeight: 600, color: 'var(--bmu)' }}>Next rent due</span>
-          <span className="d" style={{ fontSize: 40, fontWeight: 800, lineHeight: 1.05 }}>
+        <div className="flex flex-col gap-3 rounded-[28px] bg-bone p-7 text-bink">
+          <span className="font-semibold text-bmu">Next rent due</span>
+          <span className="font-display text-[40px] leading-[1.05] font-extrabold">
             {nextDue ? fmtDate(nextDue.dueDate) : 'Nothing due'}
           </span>
-          <span style={{ color: 'var(--bmu)' }}>
+          <span className="text-bmu">
             {nextDue && nextDueRoom
               ? `${cedi(nextDue.amountDue)} from ${nextDueRoom.tenantName}, ${nextDueRoom.unit.name}. ${relativeDays(nextDue.dueDate, data.today)} to go.`
               : 'No future rent is on the schedule yet.'}
           </span>
-          <div className="row wrap" style={{ marginTop: 'auto' }}>
-            <Link to="/reminders" className="btn k">Remind tenant</Link>
-            <button className="btn o" onClick={() => openAdd('payment')}>Log payment</button>
+          <div className="mt-auto flex flex-wrap gap-3.5">
+            <Link to="/reminders" className={buttonVariants({ variant: 'dark' })}>Remind tenant</Link>
+            <Button variant="bone" onClick={() => openAdd('payment')}>Log payment</Button>
           </div>
         </div>
       </section>
 
-      <section className="money-bottom">
-        <div className="card" style={{ padding: 28 }}>
-          <div className="section-head">
-            <h2>Activity</h2>
-            <span className="mu small">Newest first</span>
+      <section className="grid grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] items-stretch gap-6 max-[900px]:grid-cols-1">
+        <Card className="p-7">
+          <div className={sectionHead}>
+            <h2 className={sectionTitle}>Activity</h2>
+            <span className="text-[13px] text-mu">Newest first</span>
           </div>
           {activity.length === 0 ? (
-            <div className="empty-card">
-              <span className="ico lg" style={{ background: 'var(--s2)', color: 'var(--tx)' }}><Icon name="card" size={26} /></span>
-              <b className="d" style={{ fontSize: 24, color: 'var(--tx)' }}>No money logged yet</b>
+            <div className="flex flex-col items-center gap-3 rounded-[28px] border-[1.5px] border-dashed border-ln px-6 py-11 text-center text-mu">
+              <span className="flex size-[52px] items-center justify-center rounded-[18px] bg-s2 text-tx">
+                <CreditCard className="size-[26px]" strokeWidth={1.8} />
+              </span>
+              <b className="font-display text-[24px] text-tx">No money logged yet</b>
               <span>Log a rent payment or an expense and it will show up here.</span>
-              <div className="row wrap">
-                <button className="btn g" onClick={() => openAdd('payment')}>Log payment</button>
-                <button className="btn" onClick={() => openAdd('expense')}>Add expense</button>
+              <div className="flex flex-wrap gap-3.5">
+                <Button variant="gold" onClick={() => openAdd('payment')}>Log payment</Button>
+                <Button onClick={() => openAdd('expense')}>Add expense</Button>
               </div>
             </div>
           ) : (
@@ -169,71 +219,97 @@ export function MoneyPage() {
                   key={row.id}
                   to={row.to as never}
                   params={row.params as never}
-                  className="pay-row"
-                  style={{ borderTop: index === 0 ? 0 : '1px solid var(--ln)' }}
+                  className={cn(
+                    'flex items-center gap-3.5 px-1 py-[15px] transition-colors hover:bg-s2',
+                    index > 0 && 'border-t border-ln',
+                  )}
                 >
                   <span
-                    className="ico sm"
+                    className="flex size-9 shrink-0 items-center justify-center rounded-xl"
                     style={{
                       background: row.kind === 'in' ? 'var(--mint)' : row.kind === 'out' ? 'var(--s2)' : 'var(--coral)',
                       color: row.kind === 'out' ? 'var(--tx)' : 'var(--ink)',
                     }}
                   >
-                    <Icon name={row.kind === 'out' ? 'document' : row.kind === 'due' ? 'clock' : 'check'} size={17} />
+                    {row.kind === 'out' ? (
+                      <FileText className="size-[17px]" strokeWidth={1.8} />
+                    ) : row.kind === 'due' ? (
+                      <Clock className="size-[17px]" strokeWidth={1.8} />
+                    ) : (
+                      <Check className="size-[17px]" strokeWidth={1.8} />
+                    )}
                   </span>
-                  <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0, flex: 1 }}>
+                  <span className="flex min-w-0 flex-1 flex-col">
                     <b>{row.title}</b>
-                    <span className="mu small">{row.subtitle}</span>
+                    <span className="text-[13px] text-mu">{row.subtitle}</span>
                   </span>
-                  <span style={{ textAlign: 'right', display: 'flex', flexDirection: 'column' }}>
-                    <b className="n" style={{ color: row.kind === 'in' ? 'var(--mint)' : row.kind === 'due' ? 'var(--coral)' : undefined }}>
+                  <span className="flex flex-col text-right">
+                    <b
+                      className="tabular-nums"
+                      style={{ color: row.kind === 'in' ? 'var(--mint)' : row.kind === 'due' ? 'var(--coral)' : undefined }}
+                    >
                       {row.kind === 'in' ? '+' : row.kind === 'due' ? '' : '−'}{cedi(row.amount)}
                     </b>
-                    <span className="mu small">{fmtDayMonth(row.date)}</span>
+                    <span className="text-[13px] text-mu">{fmtDayMonth(row.date)}</span>
                   </span>
                 </Link>
               ))}
             </div>
           )}
-        </div>
+        </Card>
 
-        <div className="column-stack">
-          <div className="card" style={{ padding: 28 }}>
-            <div className="section-head"><h2>Where it went</h2><span className="mu small">All time</span></div>
+        <div className="flex flex-col gap-6">
+          <Card className="p-7">
+            <div className={sectionHead}>
+              <h2 className={sectionTitle}>Where it went</h2>
+              <span className="text-[13px] text-mu">All time</span>
+            </div>
             {categories.length === 0 ? (
-              <p className="mu">No expenses yet.</p>
+              <p className="text-mu">No expenses yet.</p>
             ) : (
-              <div className="stack-sm">
+              <div className="flex flex-col gap-2.5">
                 {categories.map(([category, amount]) => (
-                  <div key={category} className="stack-sm" style={{ gap: 6 }}>
-                    <div className="row-between"><span>{CATEGORY_LABEL[category] ?? category}</span><b className="n">{cedi(amount)}</b></div>
-                    <div className="bar" style={{ height: 9 }}>
-                      <i style={{ width: `${categoryTotal ? (amount / categoryTotal) * 100 : 0}%`, background: category === 'repair' ? 'var(--coral)' : category === 'furnishing' ? 'var(--gold)' : 'var(--sky)' }} />
+                  <div key={category} className="flex flex-col gap-1.5">
+                    <div className="flex items-center justify-between gap-3.5">
+                      <span>{CATEGORY_LABEL[category] ?? category}</span>
+                      <b className="tabular-nums">{cedi(amount)}</b>
+                    </div>
+                    <div className={cn(bar, 'h-[9px]')}>
+                      <i
+                        className="block h-full rounded-full transition-[width] duration-500 ease-[cubic-bezier(0.2,0.9,0.2,1)]"
+                        style={{
+                          width: `${categoryTotal ? (amount / categoryTotal) * 100 : 0}%`,
+                          background: category === 'repair' ? 'var(--coral)' : category === 'furnishing' ? 'var(--gold)' : 'var(--sky)',
+                        }}
+                      />
                     </div>
                   </div>
                 ))}
               </div>
             )}
-          </div>
-          <div className="bone" style={{ padding: 28 }}>
-            <span className="eyebrow">This month</span>
-            <div className="row-between" style={{ marginTop: 12 }}>
-              <span style={{ color: 'var(--bmu)' }}>Rent collected</span>
-              <b className="d n" style={{ fontSize: 28 }}>{cedi(data.paidThisMonth)}</b>
+          </Card>
+          <div className="rounded-[28px] bg-bone p-7 text-bink">
+            <span className="text-xs font-semibold tracking-[0.01em] text-bmu">This month</span>
+            <div className="mt-3 flex items-center justify-between gap-3.5">
+              <span className="text-bmu">Rent collected</span>
+              <b className="font-display text-[28px] tabular-nums">{cedi(data.paidThisMonth)}</b>
             </div>
-            <div className="row-between" style={{ marginTop: 8 }}>
-              <span style={{ color: 'var(--bmu)' }}>Spent</span>
-              <b className="d n" style={{ fontSize: 28 }}>{cedi(data.spentThisMonth)}</b>
+            <div className="mt-2 flex items-center justify-between gap-3.5">
+              <span className="text-bmu">Spent</span>
+              <b className="font-display text-[28px] tabular-nums">{cedi(data.spentThisMonth)}</b>
             </div>
-            <div className="row-between" style={{ marginTop: 14, paddingTop: 14, borderTop: '1px solid #d9d2c0' }}>
-              <span style={{ color: 'var(--bmu)' }}>Left</span>
-              <b className="d n" style={{ fontSize: 34, color: data.paidThisMonth - data.spentThisMonth >= 0 ? '#0f6b4a' : '#a52d1f' }}>
+            <div className="mt-3.5 flex items-center justify-between gap-3.5 border-t border-[#d9d2c0] pt-3.5">
+              <span className="text-bmu">Left</span>
+              <b
+                className="font-display text-[34px] tabular-nums"
+                style={{ color: data.paidThisMonth - data.spentThisMonth >= 0 ? '#0f6b4a' : '#a52d1f' }}
+              >
                 {cedi(data.paidThisMonth - data.spentThisMonth)}
               </b>
             </div>
           </div>
         </div>
       </section>
-    </>
+    </div>
   );
 }

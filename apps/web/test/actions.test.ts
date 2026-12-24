@@ -204,6 +204,39 @@ describe('deleting things others depend on', () => {
   });
 });
 
+describe('inventory photos', () => {
+  it('saves a picture key on create, keeps it on edits, and can replace or remove it', async () => {
+    const d = offlineDevice();
+    const { unit } = await seed(d);
+    const item = await d.actions.saveItem({
+      unitId: unit.id,
+      name: 'Double bed',
+      cost: 120_000,
+      condition: 'good',
+      photoFileKey: 'uploads/one/bed.jpg',
+    });
+    expect(item.photoFileKey).toBe('uploads/one/bed.jpg');
+
+    const renamed = await d.actions.saveItem(
+      { unitId: unit.id, name: 'Queen bed', cost: 120_000, condition: 'good' },
+      item.id,
+    );
+    expect(renamed.photoFileKey).toBe('uploads/one/bed.jpg');
+
+    const replaced = await d.actions.saveItem(
+      { unitId: unit.id, name: 'Queen bed', cost: 120_000, condition: 'good', photoFileKey: 'uploads/two/bed.jpg' },
+      item.id,
+    );
+    expect(replaced.photoFileKey).toBe('uploads/two/bed.jpg');
+
+    const removed = await d.actions.saveItem(
+      { unitId: unit.id, name: 'Queen bed', cost: 120_000, condition: 'good', photoFileKey: null },
+      item.id,
+    );
+    expect(removed.photoFileKey).toBeNull();
+  });
+});
+
 describe('Phase 1 data against the real server', () => {
   let server: TestServer;
 

@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { registerSW } from 'virtual:pwa-register';
 import { App } from './App';
 import { restoreSession } from './sync';
-import './styles.css';
+import './app.css';
 
 registerSW({ immediate: true });
 void restoreSession();

@@ -1,3 +1,4 @@
+import { cn } from '@/lib/utils';
 import { engine, useSyncStatus } from '../sync';
 
 const LABELS = {
@@ -15,8 +16,19 @@ export function SyncBadge() {
   const text = waiting && status.phase !== 'syncing' ? `${LABELS[status.phase]} · ${status.pending} waiting` : LABELS[status.phase];
 
   return (
-    <button className={`badge badge-${tone}`} onClick={() => void engine.syncOnce()} title="Tap to sync now">
-      <span className="dot" aria-hidden="true" />
+    <button
+      type="button"
+      className="inline-flex min-h-[34px] cursor-pointer items-center gap-2 rounded-full border-0 bg-s3 px-3 text-xs font-semibold text-tx"
+      onClick={() => void engine.syncOnce()}
+      title="Tap to sync now"
+    >
+      <span
+        className={cn(
+          'size-2 rounded-full',
+          tone === 'bad' ? 'bg-coral' : tone === 'warn' ? 'bg-gold' : 'bg-mint',
+        )}
+        aria-hidden="true"
+      />
       {text}
     </button>
   );

@@ -1,13 +1,24 @@
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
+import { ArrowRight, Building2, DoorOpen, Pencil, Plus } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { cn } from '@/lib/utils';
+import { BackLink, Empty, FormError, PageHeader, confirmDelete, useAction } from '../components/ui';
+import { OsmMap } from '../components/MapArt';
+import { useSites } from '../data/hooks';
 import { cedi, fmtDate, monthly, plural, relativeDays } from '../data/format';
 import { useDwellData } from '../data/derive';
-import { useSites } from '../data/hooks';
 import { actions } from '../sync';
-import { BackLink, confirmDelete, Empty, FormError, Loading, useAction } from '../components/ui';
-import { Icon } from '../components/Icon';
-import { MapCard } from '../components/MapArt';
-import { SITE_TYPES, SiteForm } from './Sites';
+import { SITE_TYPES, SiteDialog } from './Sites';
+import { LeaseDialog } from './LeaseForm';
+
+const SITE_GRID = 'grid grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] gap-6 max-[900px]:grid-cols-1';
+const ROOM_GRID = 'grid grid-cols-[repeat(auto-fill,minmax(270px,1fr))] gap-4 max-[900px]:grid-cols-1';
+const MONEY_ROW = 'grid grid-cols-[repeat(auto-fit,minmax(110px,1fr))] gap-4 max-[900px]:gap-3';
+const SECTION_HEAD = 'mb-4 flex items-baseline justify-between gap-3';
+const SECTION_TITLE = 'font-display text-[30px] font-bold tracking-[-0.025em] max-[900px]:text-[25px]';
 
 export function SiteDetail() {
   const { siteId } = useParams({ strict: false }) as { siteId: string };
@@ -15,9 +26,10 @@ export function SiteDetail() {
   const data = useDwellData();
   const sites = useSites();
   const [editing, setEditing] = useState(false);
+  const [addingLease, setAddingLease] = useState(false);
   const { error, run } = useAction();
 
-  if (!data || !sites) return <Loading />;
+  if (!data || !sites) return <p className="p-4 text-sm text-mu">Loading…</p>;
   const info = data.siteInfos.find((s) => s.site.id === siteId);
   const site = sites.find((s) => s.id === siteId);
   if (!site || !info) {
@@ -36,115 +48,165 @@ export function SiteDetail() {
   const leases = info.leases;
 
   return (
-    <>
-      <header className="page-header">
-        <div className="page-heading">
-          <Link to="/sites" className="back-link"><Icon name="chevronLeft" size={16} /> Sites</Link>
-          <h1 className="page-title">{site.name}</h1>
-          <p className="page-subtitle">{type}{site.address ? ` · ${site.address}` : ''}</p>
-        </div>
-        <div className="page-actions">
-          <button className="btn" onClick={() => setEditing((open) => !open)}>
-            <Icon name="edit" size={17} /> {editing ? 'Close' : 'Edit'}
-          </button>
-          {lease ? (
-            <Link to="/sites/$siteId/leases/new" params={{ siteId }} className="btn" aria-label="Add lease">
-              <Icon name="plus" size={17} /> Add lease
-            </Link>
-          ) : (
-            <Link to="/sites/$siteId/leases/new" params={{ siteId }} className="btn g" aria-label="Add lease">
-              <Icon name="plus" size={18} strokeWidth={2.4} /> Add lease
-            </Link>
-          )}
-        </div>
-      </header>
+    <div className="flex flex-col gap-11 font-sans text-tx max-[900px]:gap-[26px]">
+      <PageHeader
+        back={<BackLink to="/sites">Sites</BackLink>}
+        title={site.name}
+        subtitle={`${type}${site.address ? ` · ${site.address}` : ''}`}
+        action={
+          <>
+            <Button onClick={() => setEditing((open) => !open)}>
+              <Pencil className="size-[17px]" strokeWidth={1.8} />
+              {editing ? 'Close' : 'Edit'}
+            </Button>
+            <Button
+              variant={lease ? 'outline' : 'gold'}
+              aria-label={addingLease ? 'Close add lease' : 'Add lease'}
+              onClick={() => setAddingLease((open) => !open)}
+            >
+              <Plus className="size-[18px]" strokeWidth={2.4} /> Add lease
+            </Button>
+          </>
+        }
+      />
 
-      {editing && <SiteForm site={site} onDone={() => setEditing(false)} />}
-      {site.notes && !editing && <p className="mu">{site.notes}</p>}
+      {editing && <SiteDialog site={site} onClose={() => setEditing(false)} />}
+      {addingLease && <LeaseDialog siteId={siteId} onClose={() => setAddingLease(false)} />}
+      {site.notes && !editing && <p className="text-mu">{site.notes}</p>}
 
-      <section className="site-hero">
-        <div className="card site-net">
-          <div className="row-between">
-            <span className="eyebrow">Net each month</span>
-            <span className={`pill ${info.net >= 0 ? 'ok' : 'bad'}`}>{full ? 'Full house' : `${plural(info.vacant, 'room')} empty`}</span>
+      <section className={SITE_GRID}>
+        <Card className="flex flex-col gap-[18px] px-8 py-[30px]">
+          <div className="flex items-center justify-between gap-3.5">
+            <span className="text-xs font-semibold tracking-[0.01em] text-mu">Net each month</span>
+            <Badge tone={info.net >= 0 ? 'ok' : 'bad'}>
+              {full ? 'Full house' : `${plural(info.vacant, 'room')} empty`}
+            </Badge>
           </div>
-          <span className="d n site-net-value" style={{ color: info.net >= 0 ? 'var(--mint)' : 'var(--coral)' }}>
+          <span
+            className="font-display text-[clamp(52px,5vw,78px)] leading-none font-extrabold tracking-[-0.045em] tabular-nums max-[900px]:text-[48px] max-[430px]:text-[42px]"
+            style={{ color: info.net >= 0 ? 'var(--mint)' : 'var(--coral)' }}
+          >
             {info.net >= 0 ? '+' : '−'}{cedi(Math.abs(info.net))}
           </span>
-          <div className="bar" style={{ height: 18 }}>
-            <i style={{ width: `${info.monthlyCost > 0 ? Math.min(100, (info.monthlyRent / info.monthlyCost) * 100) : 0}%`, background: 'var(--mint)' }} />
+          <div className="flex h-[18px] overflow-hidden rounded-full bg-s3">
+            <i
+              className="block h-full rounded-full transition-[width] duration-500 ease-[cubic-bezier(0.2,0.9,0.2,1)]"
+              style={{ width: `${info.monthlyCost > 0 ? Math.min(100, (info.monthlyRent / info.monthlyCost) * 100) : 0}%`, background: 'var(--mint)' }}
+            />
           </div>
-          <div className="site-money-row">
-            <span><span className="mu">Rent in</span><b className="d n" style={{ color: 'var(--mint)' }}>{cedi(info.monthlyRent)}</b></span>
-            <span><span className="mu">Lease cost</span><b className="d n">{cedi(info.monthlyCost)}</b></span>
-            <span><span className="mu">Rooms let</span><b className="d n">{info.occupied} of {info.total}</b></span>
+          <div className={MONEY_ROW}>
+            <span className="flex min-w-0 flex-col gap-0.5">
+              <span className="text-mu">Rent in</span>
+              <b className="font-display text-[21px] leading-[1.15] font-extrabold tabular-nums" style={{ color: 'var(--mint)' }}>{cedi(info.monthlyRent)}</b>
+            </span>
+            <span className="flex min-w-0 flex-col gap-0.5">
+              <span className="text-mu">Lease cost</span>
+              <b className="font-display text-[21px] leading-[1.15] font-extrabold tabular-nums">{cedi(info.monthlyCost)}</b>
+            </span>
+            <span className="flex min-w-0 flex-col gap-0.5">
+              <span className="text-mu">Rooms let</span>
+              <b className="font-display text-[21px] leading-[1.15] font-extrabold tabular-nums">{info.occupied} of {info.total}</b>
+            </span>
           </div>
-        </div>
+        </Card>
 
         {lease && (
-          <Link to="/leases/$leaseId" params={{ leaseId: lease.id }} className="bone site-lease" aria-label={`${landlord?.name ?? 'Landlord'}'s lease`}>
-            <div className="row-between">
-              <span className="eyebrow">Your lease</span>
-              <Icon name="arrowRight" size={18} />
+          <Link
+            to="/leases/$leaseId"
+            params={{ leaseId: lease.id }}
+            className="flex flex-col gap-3 rounded-[28px] bg-bone p-6 text-bink transition-transform duration-250 ease-[var(--ease)] hover:-translate-y-1 hover:-rotate-[0.4deg] max-[640px]:rounded-[26px] max-[640px]:p-5"
+            aria-label={`${landlord?.name ?? 'Landlord'}'s lease`}
+          >
+            <div className="flex items-center justify-between gap-3.5">
+              <span className="text-xs font-semibold tracking-[0.01em] text-bmu">Your lease</span>
+              <ArrowRight className="size-[18px] text-bmu" strokeWidth={1.8} />
             </div>
-            <span className="d lease-name">{landlord?.name ?? 'Landlord'}</span>
-            <span style={{ color: 'var(--bmu)' }}>{cedi(lease.rentAmount)} every {lease.periodMonths} months</span>
-            <span className="lease-progress-row">
-              <span className="bar" style={{ background: '#d9d2c0' }}>
-                <i style={{ width: '62%', background: 'var(--bink)' }} />
+            <span className="font-display text-[34px] leading-[1.05] font-extrabold">{landlord?.name ?? 'Landlord'}</span>
+            <span className="text-bmu">{cedi(lease.rentAmount)} every {lease.periodMonths} months</span>
+            <span className="mt-1.5 flex flex-col gap-1.5">
+              <span className="flex h-3.5 overflow-hidden rounded-full bg-[#d9d2c0]">
+                <i className="block h-full rounded-full bg-bink" style={{ width: '62%' }} />
               </span>
-              <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--bmu)' }}>{relativeDays(lease.endDate, data.today)}</span>
+              <span className="text-xs font-semibold text-bmu">{relativeDays(lease.endDate, data.today)}</span>
             </span>
-            <span style={{ fontSize: 13, color: 'var(--bmu)' }}>Ends {fmtDate(lease.endDate)}</span>
+            <span className="text-[13px] text-bmu">Ends {fmtDate(lease.endDate)}</span>
           </Link>
         )}
       </section>
 
       <section>
-        <div className="section-head">
-          <h2>Rooms</h2>
+        <div className={SECTION_HEAD}>
+          <h2 className={SECTION_TITLE}>Rooms</h2>
           {lease && (
-            <Link to="/leases/$leaseId" params={{ leaseId: lease.id }} className="btn sm" aria-label="Add room">
-              <Icon name="plus" size={15} /> Add room
+            <Link
+              to="/leases/$leaseId"
+              params={{ leaseId: lease.id }}
+              className={buttonVariants({ size: 'sm' })}
+              aria-label="Add room"
+            >
+              <Plus className="size-[15px]" strokeWidth={2} /> Add room
             </Link>
           )}
         </div>
         {info.rooms.length === 0 ? (
-          <div className="empty-card">
-            <span className="ico lg" style={{ background: 'var(--s2)', color: 'var(--tx)' }}><Icon name="room" size={26} /></span>
-            <b className="d" style={{ fontSize: 24, color: 'var(--tx)' }}>No rooms yet</b>
+          <div className="flex flex-col items-center gap-3 rounded-[28px] border-[1.5px] border-dashed border-ln px-6 py-11 text-center text-mu">
+            <span className="flex size-[52px] items-center justify-center rounded-[18px] bg-s2 text-tx">
+              <DoorOpen className="size-[26px]" strokeWidth={1.8} />
+            </span>
+            <b className="font-display text-[24px] text-tx">No rooms yet</b>
             <span>Open the lease and add the rooms you sublet. A whole house can be one room.</span>
             {lease && (
-              <Link to="/leases/$leaseId" params={{ leaseId: lease.id }} className="btn g" aria-label="Add room">
+              <Link to="/leases/$leaseId" params={{ leaseId: lease.id }} className={buttonVariants({ variant: 'gold' })} aria-label="Add room">
                 Add the first room
               </Link>
             )}
           </div>
         ) : (
-          <div className="room-grid">
+          <div className={ROOM_GRID}>
             {info.rooms.map((room) => (
               <Link
                 to="/units/$unitId"
                 params={{ unitId: room.unit.id }}
                 key={room.unit.id}
-                className={`room-card ${room.state === 'occupied' ? 'let' : ''}`}
+                className={cn(
+                  'flex min-h-[188px] flex-col gap-2.5 rounded-[24px] border border-ln p-[22px] transition-[transform,border-color] duration-250 ease-[var(--ease)] hover:-translate-y-[3px] hover:border-[#4b473d]',
+                  room.state === 'occupied'
+                    ? 'bg-[linear-gradient(150deg,#1d1b16,#171612)]'
+                    : 'bg-s1',
+                )}
               >
-                <span className="row-between">
-                  <span className="room-card-name d">{room.unit.name}</span>
-                  <span className={`pill ${room.state === 'occupied' ? 'ok' : room.state === 'vacant' ? 'warn' : ''}`}>
+                <span className="flex items-center justify-between gap-3.5">
+                  <span className="font-display text-[28px] leading-none font-extrabold">{room.unit.name}</span>
+                  <Badge tone={room.state === 'occupied' ? 'ok' : room.state === 'vacant' ? 'warn' : 'default'}>
                     {room.state === 'occupied' ? 'Let' : room.state === 'vacant' ? 'Empty' : room.state === 'off_market' ? 'Off' : 'Soon'}
-                  </span>
+                  </Badge>
                 </span>
-                <span className="room-card-person">
+                <span className="text-[13px] text-mu">
                   {room.state === 'occupied' ? room.tenantName : room.state === 'vacant' ? `${plural(room.vacantDays, 'day')} empty` : 'Not lettable'}
                 </span>
-                <span className="room-card-money">
-                  <span><span className="mu">Rent</span><b className="n">{cedi(room.monthlyRent)}</b></span>
-                  <span><span className="mu">Cost</span><b className="n">{cedi(room.monthlyCost)}</b></span>
-                  <span><span className="mu">Net</span><b className="n" style={{ color: room.net >= 0 ? 'var(--mint)' : 'var(--coral)' }}>{room.net >= 0 ? '+' : ''}{cedi(room.net)}</b></span>
+                <span className="mt-auto flex flex-wrap gap-4">
+                  <span className="flex flex-col gap-px">
+                    <span className="text-mu">Rent</span>
+                    <b className="text-base font-bold tabular-nums">{cedi(room.monthlyRent)}</b>
+                  </span>
+                  <span className="flex flex-col gap-px">
+                    <span className="text-mu">Cost</span>
+                    <b className="text-base font-bold tabular-nums">{cedi(room.monthlyCost)}</b>
+                  </span>
+                  <span className="flex flex-col gap-px">
+                    <span className="text-mu">Net</span>
+                    <b
+                      className="text-base font-bold tabular-nums"
+                      style={{ color: room.net >= 0 ? 'var(--mint)' : 'var(--coral)' }}
+                    >
+                      {room.net >= 0 ? '+' : ''}{cedi(room.net)}
+                    </b>
+                  </span>
                 </span>
                 {room.current?.endDate && (
-                  <span className="room-card-foot">{fmtDate(room.current.endDate)} · {relativeDays(room.current.endDate, data.today)}</span>
+                  <span className="border-t border-ln pt-2.5 text-xs text-mu">
+                    {fmtDate(room.current.endDate)} · {relativeDays(room.current.endDate, data.today)}
+                  </span>
                 )}
               </Link>
             ))}
@@ -154,42 +216,57 @@ export function SiteDetail() {
 
       {leases.length > 1 && (
         <section>
-          <div className="section-head"><h2>Lease history</h2></div>
-          <div className="stack-sm">
+          <div className={SECTION_HEAD}>
+            <h2 className={SECTION_TITLE}>Lease history</h2>
+          </div>
+          <div className="flex flex-col gap-2.5">
             {leases.map((item) => (
-              <Link key={item.id} to="/leases/$leaseId" params={{ leaseId: item.id }} className="card row-link" style={{ padding: 20 }}>
-                <span style={{ display: 'flex', flexDirection: 'column' }}>
+              <Link
+                key={item.id}
+                to="/leases/$leaseId"
+                params={{ leaseId: item.id }}
+                className="flex items-center justify-between gap-3.5 rounded-[28px] border border-ln bg-s1 p-5"
+              >
+                <span className="flex flex-col">
                   <b>{data.landlords.find((l) => l.id === item.landlordId)?.name ?? 'Landlord'}</b>
-                  <span className="mu small">{fmtDate(item.startDate)} to {fmtDate(item.endDate)}</span>
+                  <span className="text-[13px] text-mu">{fmtDate(item.startDate)} to {fmtDate(item.endDate)}</span>
                 </span>
-                <span className="pill">{cedi(monthly(item.rentAmount, item.periodMonths))}/mo</span>
+                <Badge>{cedi(monthly(item.rentAmount, item.periodMonths))}/mo</Badge>
               </Link>
             ))}
           </div>
         </section>
       )}
 
-      <section className="dash-split">
-        <MapCard siteCount={1} label={site.name} />
-        <div className="card" style={{ padding: 32, display: 'flex', flexDirection: 'column', gap: 18 }}>
-          <h2 className="d" style={{ fontSize: 28, fontWeight: 700 }}>At a glance</h2>
-          <div className="kv"><span className="mu">Type</span><b>{type}</b></div>
-          <div className="kv"><span className="mu">Address</span><b style={{ textAlign: 'right' }}>{site.address ?? 'Not set'}</b></div>
-          <div className="kv"><span className="mu">Lease ends</span><b>{lease ? fmtDate(lease.endDate) : 'No lease'}</b></div>
-          <div className="kv"><span className="mu">Rooms</span><b>{info.total}</b></div>
-          <div className="kv"><span className="mu">Vacant</span><b>{info.vacant}</b></div>
-          {info.offMarket > 0 && <div className="kv"><span className="mu">Off market</span><b>{info.offMarket}</b></div>}
-          <div className="row wrap" style={{ marginTop: 'auto' }}>
-            <Link to="/inbox" className="btn">Open inbox</Link>
-            <Link to="/calendar" className="btn">Calendar</Link>
-          </div>
+      <section className="grid grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] items-stretch gap-6 max-[900px]:grid-cols-1">
+        <div className="relative min-h-[360px] overflow-hidden rounded-[28px] border border-ln bg-[#13120f] max-[900px]:min-h-[300px]">
+          <OsmMap sites={[info]} selectedId={site.id} onSelect={() => {}} />
+          <Link
+            to="/map"
+            className={buttonVariants({ variant: 'gold', size: 'sm', className: 'absolute bottom-4 left-4 z-[1000] shadow-[0_8px_24px_rgba(0,0,0,0.4)]' })}
+          >
+            Open map
+          </Link>
         </div>
+        <Card className="flex flex-col gap-[18px] p-8">
+          <h2 className="font-display text-[28px] font-bold">At a glance</h2>
+          <div className="flex items-center justify-between gap-3"><span className="text-mu">Type</span><b>{type}</b></div>
+          <div className="flex items-center justify-between gap-3"><span className="text-mu">Address</span><b className="text-right">{site.address ?? 'Not set'}</b></div>
+          <div className="flex items-center justify-between gap-3"><span className="text-mu">Lease ends</span><b>{lease ? fmtDate(lease.endDate) : 'No lease'}</b></div>
+          <div className="flex items-center justify-between gap-3"><span className="text-mu">Rooms</span><b>{info.total}</b></div>
+          <div className="flex items-center justify-between gap-3"><span className="text-mu">Vacant</span><b>{info.vacant}</b></div>
+          {info.offMarket > 0 && <div className="flex items-center justify-between gap-3"><span className="text-mu">Off market</span><b>{info.offMarket}</b></div>}
+          <div className="mt-auto flex flex-wrap gap-3.5">
+            <Link to="/inbox" className={buttonVariants()}>Open inbox</Link>
+            <Link to="/calendar" className={buttonVariants()}>Calendar</Link>
+          </div>
+        </Card>
       </section>
 
       <FormError message={error} />
-      <button
-        className="btn danger"
-        style={{ alignSelf: 'flex-start' }}
+      <Button
+        variant="danger"
+        className="self-start"
         onClick={async () => {
           if (!confirmDelete(`${site.name}`)) return;
           const done = await run(async () => {
@@ -200,7 +277,7 @@ export function SiteDetail() {
         }}
       >
         Delete site
-      </button>
-    </>
+      </Button>
+    </div>
   );
 }
