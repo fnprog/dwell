@@ -2,9 +2,24 @@ import { Link } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import L, { type LayerGroup, type Map as LeafletMap } from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+import { maplibreGL } from '@maplibre/maplibre-gl-leaflet';
+import { setWorkerUrl } from 'maplibre-gl';
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
+import 'maplibre-gl/dist/maplibre-gl.css';
 import type { SiteInfo } from '../data/derive';
 
+setWorkerUrl(workerUrl);
+
 const ACCRA: [number, number] = [5.6037, -0.187];
+
+function supportsWebGL2(): boolean {
+  try {
+    const canvas = document.createElement('canvas');
+    return canvas.getContext('webgl2') !== null;
+  } catch {
+    return false;
+  }
+}
 
 function escapeHtml(value: string) {
   return value.replace(/[&<>"']/g, (char) => ({
@@ -28,8 +43,8 @@ function pinHtml(site: SiteInfo, selected: boolean) {
 }
 
 /**
- * OpenStreetMap-backed map for site pins. It uses the free OSM tile layer
- * with a dark CSS filter, and Dwell pins are drawn as divIcons. Sites
+ * OpenStreetMap-backed map for site pins. It uses the free OpenFreeMap vector
+ * tiles with a dark style, and Dwell pins are drawn as divIcons. Sites
  * without latitude/longitude are listed in the side panel but not pinned.
  */
 export function OsmMap({
@@ -59,12 +74,13 @@ export function OsmMap({
     }).setView(ACCRA, 11);
 
     L.control.zoom({ position: 'bottomright' }).addTo(map);
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png', {
-      subdomains: 'abcd',
-      attribution:
-        '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
-      maxZoom: 20,
-    }).addTo(map);
+    if (supportsWebGL2()) {
+      try {
+        maplibreGL({ style: 'https://tiles.openfreemap.org/styles/dark' }).addTo(map);
+      } catch {
+        // Keep the Leaflet controls and pins working if WebGL init fails.
+      }
+    }
 
     mapRef.current = map;
     layerRef.current = L.layerGroup().addTo(map);
