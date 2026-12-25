@@ -112,7 +112,12 @@ export function MapPage() {
                       <span className="flex flex-1 flex-col text-left">
                         <b>{site.site.name}</b>
                         <span className="text-[13px] text-mu">
-                          {site.occupied}/{site.total} let · {site.site.lat != null && site.site.lng != null ? 'pinned' : 'no pin'} · {site.lease ? `ends ${fmtDate(site.lease.endDate)}` : 'no lease'}
+                          {site.occupied}/{site.total} let · {site.site.lat != null && site.site.lng != null ? 'pinned' : 'no pin'} ·{' '}
+                          {site.activeLeases.length > 1
+                            ? `${site.activeLeases.length} leases`
+                            : site.lease
+                              ? `ends ${fmtDate(site.lease.endDate)}`
+                              : 'no lease'}
                         </span>
                       </span>
                       <ChevronRight className="size-4 text-mu" strokeWidth={1.8} />

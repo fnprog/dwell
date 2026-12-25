@@ -48,8 +48,11 @@ export interface RoomInfo {
 
 export interface SiteInfo {
   site: Site;
+  /** Primary lease (first live lease, or latest if none are live). */
   lease: Lease | null;
   leases: Lease[];
+  /** All leases active today. Empty when the site only has historical/upcoming leases. */
+  activeLeases: Lease[];
   rooms: RoomInfo[];
   occupied: number;
   vacant: number;
@@ -208,20 +211,22 @@ export function buildDwellData(args: {
   const siteInfos: SiteInfo[] = args.sites
     .map((site) => {
       const leases = siteLeases(site.id);
-      const lease = leases.find(liveLease) ?? leases[0] ?? null;
-      const siteRooms = lease ? rooms.filter((r) => r.lease.id === lease.id) : [];
+      const activeLeases = leases.filter(liveLease);
+      const metricLeases = activeLeases.length > 0 ? activeLeases : leases[0] ? [leases[0]] : [];
+      const lease = metricLeases[0] ?? null;
+      const leaseIds = new Set(metricLeases.map((l) => l.id));
+      const siteRooms = rooms.filter((r) => leaseIds.has(r.lease.id));
       const occupied = siteRooms.filter((r) => r.state === 'occupied').length;
       const vacant = siteRooms.filter((r) => r.state === 'vacant').length;
       const offMarket = siteRooms.filter((r) => r.state === 'off_market').length;
-      const cost = siteRooms.length
-        ? monthly(lease?.rentAmount ?? 0, lease?.periodMonths ?? 1)
-        : monthly(lease?.rentAmount ?? 0, lease?.periodMonths ?? 1);
+      const cost = metricLeases.reduce((sum, l) => sum + monthly(l.rentAmount, l.periodMonths), 0);
       const rent = siteRooms.reduce((sum, r) => sum + r.monthlyRent, 0);
       const rated = occupied + vacant;
       return {
         site,
         lease,
         leases,
+        activeLeases,
         rooms: siteRooms,
         occupied,
         vacant,

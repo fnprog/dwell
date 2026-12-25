@@ -4,13 +4,16 @@ import { ArrowRight, Building2, DoorOpen, Pencil, Plus } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
 import { BackLink, Empty, FormError, PageHeader, confirmDelete, useAction } from '../components/ui';
+import { UnitForm } from '../components/UnitForm';
 import { OsmMap } from '../components/MapArt';
 import { useSites } from '../data/hooks';
 import { cedi, fmtDate, monthly, plural, relativeDays } from '../data/format';
 import { useDwellData } from '../data/derive';
 import { actions } from '../sync';
+import type { Landlord, Lease } from '../data/types';
 import { SITE_TYPES, SiteDialog } from './Sites';
 import { LeaseDialog } from './LeaseForm';
 
@@ -27,6 +30,7 @@ export function SiteDetail() {
   const sites = useSites();
   const [editing, setEditing] = useState(false);
   const [addingLease, setAddingLease] = useState(false);
+  const [addingRoom, setAddingRoom] = useState(false);
   const { error, run } = useAction();
 
   if (!data || !sites) return <p className="p-4 text-sm text-mu">Loading…</p>;
@@ -42,10 +46,11 @@ export function SiteDetail() {
   }
 
   const type = SITE_TYPES.find((t) => t.value === site.type)?.label ?? 'Site';
-  const lease = info.lease;
-  const landlord = lease ? data.landlords.find((l) => l.id === lease.landlordId) : undefined;
+  const displayLeases = info.activeLeases.length > 0 ? info.activeLeases : info.lease ? [info.lease] : [];
+  const historyLeases = info.leases.filter((item) => !displayLeases.some((shown) => shown.id === item.id));
+  const primaryLease = displayLeases[0] ?? null;
+  const landlord = primaryLease ? data.landlords.find((l) => l.id === primaryLease.landlordId) : undefined;
   const full = info.vacant === 0 && info.total > 0;
-  const leases = info.leases;
 
   return (
     <div className="flex flex-col gap-11 font-sans text-tx max-[900px]:gap-[26px]">
@@ -60,7 +65,7 @@ export function SiteDetail() {
               {editing ? 'Close' : 'Edit'}
             </Button>
             <Button
-              variant={lease ? 'outline' : 'gold'}
+              variant={displayLeases.length > 0 ? 'outline' : 'gold'}
               aria-label={addingLease ? 'Close add lease' : 'Add lease'}
               onClick={() => setAddingLease((open) => !open)}
             >
@@ -72,6 +77,14 @@ export function SiteDetail() {
 
       {editing && <SiteDialog site={site} onClose={() => setEditing(false)} />}
       {addingLease && <LeaseDialog siteId={siteId} onClose={() => setAddingLease(false)} />}
+      {addingRoom && (
+        <AddRoomDialog
+          leases={displayLeases}
+          landlords={data.landlords}
+          siteName={site.name}
+          onClose={() => setAddingRoom(false)}
+        />
+      )}
       {site.notes && !editing && <p className="text-mu">{site.notes}</p>}
 
       <section className={SITE_GRID}>
@@ -110,10 +123,16 @@ export function SiteDetail() {
           </div>
         </Card>
 
-        {lease && (
+        {displayLeases.length === 0 ? (
+          <div className="flex flex-col gap-2 rounded-[28px] bg-bone p-6 text-bink max-[640px]:rounded-[26px] max-[640px]:p-5">
+            <span className="text-xs font-semibold tracking-[0.01em] text-bmu">No lease yet</span>
+            <span className="font-display text-[28px] font-extrabold">Add your landlord agreement</span>
+            <p className="text-bmu">Add the lease you hold for this site, then add its rooms.</p>
+          </div>
+        ) : displayLeases.length === 1 && primaryLease ? (
           <Link
             to="/leases/$leaseId"
-            params={{ leaseId: lease.id }}
+            params={{ leaseId: primaryLease.id }}
             className="flex flex-col gap-3 rounded-[28px] bg-bone p-6 text-bink transition-transform duration-250 ease-[var(--ease)] hover:-translate-y-1 hover:-rotate-[0.4deg] max-[640px]:rounded-[26px] max-[640px]:p-5"
             aria-label={`${landlord?.name ?? 'Landlord'}'s lease`}
           >
@@ -122,30 +141,58 @@ export function SiteDetail() {
               <ArrowRight className="size-[18px] text-bmu" strokeWidth={1.8} />
             </div>
             <span className="font-display text-[34px] leading-[1.05] font-extrabold">{landlord?.name ?? 'Landlord'}</span>
-            <span className="text-bmu">{cedi(lease.rentAmount)} every {lease.periodMonths} months</span>
+            <span className="text-bmu">{cedi(primaryLease.rentAmount)} every {primaryLease.periodMonths} months</span>
             <span className="mt-1.5 flex flex-col gap-1.5">
               <span className="flex h-3.5 overflow-hidden rounded-full bg-[#d9d2c0]">
                 <i className="block h-full rounded-full bg-bink" style={{ width: '62%' }} />
               </span>
-              <span className="text-xs font-semibold text-bmu">{relativeDays(lease.endDate, data.today)}</span>
+              <span className="text-xs font-semibold text-bmu">{relativeDays(primaryLease.endDate, data.today)}</span>
             </span>
-            <span className="text-[13px] text-bmu">Ends {fmtDate(lease.endDate)}</span>
+            <span className="text-[13px] text-bmu">Ends {fmtDate(primaryLease.endDate)}</span>
           </Link>
+        ) : (
+          <div className="flex flex-col gap-3 rounded-[28px] bg-bone p-6 text-bink max-[640px]:rounded-[26px] max-[640px]:p-5">
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-xs font-semibold tracking-[0.01em] text-bmu">Your leases</span>
+              <Badge tone="ok">{displayLeases.length} active</Badge>
+            </div>
+            <div className="flex flex-col gap-2">
+              {displayLeases.map((item) => {
+                const leaseLandlord = data.landlords.find((l) => l.id === item.landlordId);
+                const leaseRooms = info.rooms.filter((room) => room.lease.id === item.id);
+                return (
+                  <Link
+                    key={item.id}
+                    to="/leases/$leaseId"
+                    params={{ leaseId: item.id }}
+                    className="flex items-center justify-between gap-3 rounded-2xl border border-[#d9d2c0] bg-white/45 p-3 transition-colors hover:bg-white/70"
+                    aria-label={`${leaseLandlord?.name ?? 'Landlord'}'s lease`}
+                  >
+                    <span className="flex min-w-0 flex-col gap-0.5">
+                      <b className="truncate">{leaseLandlord?.name ?? 'Landlord'}</b>
+                      <span className="text-[13px] text-bmu">
+                        {cedi(item.rentAmount)} every {item.periodMonths} months
+                      </span>
+                      <span className="text-xs text-bmu">
+                        {plural(leaseRooms.length, 'room')} · ends {fmtDate(item.endDate)}
+                      </span>
+                    </span>
+                    <ArrowRight className="size-[18px] shrink-0 text-bmu" strokeWidth={1.8} />
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
         )}
       </section>
 
       <section>
         <div className={SECTION_HEAD}>
           <h2 className={SECTION_TITLE}>Rooms</h2>
-          {lease && (
-            <Link
-              to="/leases/$leaseId"
-              params={{ leaseId: lease.id }}
-              className={buttonVariants({ size: 'sm' })}
-              aria-label="Add room"
-            >
+          {displayLeases.length > 0 && (
+            <Button size="sm" aria-label="Add room" onClick={() => setAddingRoom(true)}>
               <Plus className="size-[15px]" strokeWidth={2} /> Add room
-            </Link>
+            </Button>
           )}
         </div>
         {info.rooms.length === 0 ? (
@@ -155,15 +202,17 @@ export function SiteDetail() {
             </span>
             <b className="font-display text-[24px] text-tx">No rooms yet</b>
             <span>Open the lease and add the rooms you sublet. A whole house can be one room.</span>
-            {lease && (
-              <Link to="/leases/$leaseId" params={{ leaseId: lease.id }} className={buttonVariants({ variant: 'gold' })} aria-label="Add room">
+            {displayLeases.length > 0 && (
+              <Button variant="gold" aria-label="Add room" onClick={() => setAddingRoom(true)}>
                 Add the first room
-              </Link>
+              </Button>
             )}
           </div>
         ) : (
           <div className={ROOM_GRID}>
-            {info.rooms.map((room) => (
+            {info.rooms.map((room) => {
+              const roomLandlord = data.landlords.find((l) => l.id === room.lease.landlordId);
+              return (
               <Link
                 to="/units/$unitId"
                 params={{ unitId: room.unit.id }}
@@ -183,6 +232,9 @@ export function SiteDetail() {
                 </span>
                 <span className="text-[13px] text-mu">
                   {room.state === 'occupied' ? room.tenantName : room.state === 'vacant' ? `${plural(room.vacantDays, 'day')} empty` : 'Not lettable'}
+                </span>
+                <span className="text-xs text-mu">
+                  Lease · {roomLandlord?.name ?? 'Landlord'} · ends {fmtDate(room.lease.endDate)}
                 </span>
                 <span className="mt-auto flex flex-wrap gap-4">
                   <span className="flex flex-col gap-px">
@@ -209,18 +261,19 @@ export function SiteDetail() {
                   </span>
                 )}
               </Link>
-            ))}
+              );
+            })}
           </div>
         )}
       </section>
 
-      {leases.length > 1 && (
+      {historyLeases.length > 0 && (
         <section>
           <div className={SECTION_HEAD}>
             <h2 className={SECTION_TITLE}>Lease history</h2>
           </div>
           <div className="flex flex-col gap-2.5">
-            {leases.map((item) => (
+            {historyLeases.map((item) => (
               <Link
                 key={item.id}
                 to="/leases/$leaseId"
@@ -252,7 +305,16 @@ export function SiteDetail() {
           <h2 className="font-display text-[28px] font-bold">At a glance</h2>
           <div className="flex items-center justify-between gap-3"><span className="text-mu">Type</span><b>{type}</b></div>
           <div className="flex items-center justify-between gap-3"><span className="text-mu">Address</span><b className="text-right">{site.address ?? 'Not set'}</b></div>
-          <div className="flex items-center justify-between gap-3"><span className="text-mu">Lease ends</span><b>{lease ? fmtDate(lease.endDate) : 'No lease'}</b></div>
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-mu">Leases</span>
+            <b>
+              {displayLeases.length === 0
+                ? 'No lease'
+                : displayLeases.length === 1 && primaryLease
+                  ? `Ends ${fmtDate(primaryLease.endDate)}`
+                  : `${displayLeases.length} active`}
+            </b>
+          </div>
           <div className="flex items-center justify-between gap-3"><span className="text-mu">Rooms</span><b>{info.total}</b></div>
           <div className="flex items-center justify-between gap-3"><span className="text-mu">Vacant</span><b>{info.vacant}</b></div>
           {info.offMarket > 0 && <div className="flex items-center justify-between gap-3"><span className="text-mu">Off market</span><b>{info.offMarket}</b></div>}
@@ -279,5 +341,71 @@ export function SiteDetail() {
         Delete site
       </Button>
     </div>
+  );
+}
+
+function AddRoomDialog({
+  leases,
+  landlords,
+  siteName,
+  onClose,
+}: {
+  leases: Lease[];
+  landlords: Landlord[];
+  siteName: string;
+  onClose: () => void;
+}) {
+  const [leaseId, setLeaseId] = useState(leases[0]?.id ?? '');
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <DialogContent>
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <DialogTitle>Add a room</DialogTitle>
+            <DialogDescription>{siteName}</DialogDescription>
+          </div>
+          <DialogClose aria-label="Close" />
+        </div>
+        {leases.length > 1 && (
+          <div className="flex flex-col gap-2.5">
+            <span className="text-[13px] font-bold">Under which lease?</span>
+            <div role="radiogroup" aria-label="Under which lease?" className="flex max-h-[220px] flex-col gap-2 overflow-y-auto pr-0.5">
+              {leases.map((item) => {
+                const landlord = landlords.find((l) => l.id === item.landlordId);
+                const selected = leaseId === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    onClick={() => setLeaseId(item.id)}
+                    className={cn(
+                      'flex w-full cursor-pointer items-start justify-between gap-3 rounded-2xl border px-4 py-3 text-left transition-colors',
+                      selected ? 'border-gold bg-s3 text-tx' : 'border-ln bg-s2 text-tx hover:bg-s3',
+                    )}
+                  >
+                    <span className="flex min-w-0 flex-col gap-0.5">
+                      <b className="truncate text-[15px]">{landlord?.name ?? 'Landlord'}</b>
+                      <span className="text-[13px] text-mu">Ends {fmtDate(item.endDate)}</span>
+                    </span>
+                    <span className="shrink-0 text-right text-[13px] font-semibold whitespace-nowrap text-mu">
+                      {cedi(item.rentAmount)}
+                      <span className="block font-normal">{item.periodMonths} mo</span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+        <UnitForm key={leaseId} leaseId={leaseId} embedded onDone={onClose} />
+      </DialogContent>
+    </Dialog>
   );
 }

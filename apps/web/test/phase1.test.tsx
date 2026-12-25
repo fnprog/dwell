@@ -115,7 +115,7 @@ describe('Phase 1 flow, as a person would do it on their phone', () => {
     // --- the tenant leaves early: the room is vacant from the next day -----------------------------
     await user.click(screen.getByRole('link', { name: 'Portfolio' }));
     await user.click(await screen.findByRole('link', { name: /Spintex house/ }));
-    await user.click(await screen.findByRole('link', { name: /Mrs Owusu/ }));
+    await user.click(await screen.findByRole('link', { name: "Mrs Owusu's lease" }));
     await user.click(await screen.findByRole('link', { name: /Room 2/ }));
     await user.click(await screen.findByRole('button', { name: 'Tenant is leaving' }));
     setDate(/Last day in the room/, leftOn);

@@ -230,7 +230,9 @@ export function SitesPage() {
     return data.siteInfos.filter((info) => {
       if (needle && !`${info.site.name} ${info.site.address ?? ''}`.toLowerCase().includes(needle)) return false;
       if (filter === 'empty') return info.vacant > 0;
-      if (filter === 'ending') return Boolean(info.lease && info.lease.endDate <= '2027-02-01');
+      if (filter === 'ending') {
+        return info.leases.some((lease) => lease.endDate >= data.today && lease.endDate <= '2027-02-01');
+      }
       if (filter === 'losing') return info.net < 0;
       return true;
     });
@@ -406,6 +408,8 @@ function SiteCoverPhoto({ fileKey }: { fileKey: string }) {
 function SiteCard({ info }: { info: NonNullable<ReturnType<typeof useDwellData>>['siteInfos'][number] }) {
   const type = SITE_TYPES.find((t) => t.value === info.site.type)?.label ?? 'Site';
   const address = info.site.address ? `${type} · ${info.site.address}` : type;
+  const shownLeases = info.activeLeases.length > 0 ? info.activeLeases : info.lease ? [info.lease] : [];
+  const nextLease = [...shownLeases].sort((a, b) => a.endDate.localeCompare(b.endDate))[0];
   return (
     <Link
       to="/sites/$siteId"
@@ -437,7 +441,13 @@ function SiteCard({ info }: { info: NonNullable<ReturnType<typeof useDwellData>>
         <span className="text-[13px] text-mu">{address}</span>
         <span className="flex flex-wrap items-center gap-3 text-xs font-medium text-mu [&_b]:font-bold [&_b]:text-tx">
           <span><b>{info.occupied}/{info.total}</b> let</span>
-          <span><b>{info.lease ? fmtDate(info.lease.endDate) : 'No lease'}</b> lease ends</span>
+          {shownLeases.length === 0 ? (
+            <span><b>No lease</b></span>
+          ) : shownLeases.length === 1 && nextLease ? (
+            <span><b>{fmtDate(nextLease.endDate)}</b> lease ends</span>
+          ) : (
+            <span><b>{shownLeases.length} leases</b> nearest ends {nextLease ? fmtDate(nextLease.endDate) : '—'}</span>
+          )}
           {isUnsynced(info.site) && <Badge tone="warn">Not synced</Badge>}
         </span>
         <span className="flex h-2.5 overflow-hidden rounded-full bg-s3">
