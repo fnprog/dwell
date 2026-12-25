@@ -170,9 +170,6 @@ button:disabled {
   font: inherit;
   color: var(--tx);
 }
-.osm-map .leaflet-tile-pane {
-  filter: invert(90%) hue-rotate(180deg) saturate(38%) brightness(86%) contrast(92%);
-}
 .osm-map .leaflet-control-attribution {
   background: rgba(14, 13, 11, 0.82);
   color: var(--mu);
