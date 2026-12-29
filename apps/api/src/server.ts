@@ -15,6 +15,17 @@ const files = env.r2 ? createFileSigner(env.r2) : null;
 const api = createApp({ db: handle.db, env, files });
 
 const root = new Hono();
+root.use('*', async (c, next) => {
+  const path = c.req.path;
+  const cacheControl =
+    path === '/api' || path.startsWith('/api/')
+      ? 'no-store'
+      : path.startsWith('/assets/')
+        ? 'public, max-age=31536000, immutable'
+        : 'no-cache';
+  c.header('Cache-Control', cacheControl);
+  await next();
+});
 root.route('/', api);
 
 // In production one container serves both the API and the built web app.
