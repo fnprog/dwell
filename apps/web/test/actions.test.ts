@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { LocalDb, SyncEngine } from '@subrent/sync-client';
 import { startServer, type TestServer } from '../../api/test/harness';
 import { createActions, UserError } from '../src/data/actions';
+import { leaseLabel } from '../src/data/format';
 import type { Lease, ScheduleEntry, Tenancy, Unit } from '../src/data/types';
 
 const TODAY = '2026-10-21';
@@ -71,6 +72,27 @@ describe('leases', () => {
     const third = await entriesOf(d, 'leaseId', lease.id);
     expect(third.map((e) => e.dueDate)).toEqual(['2026-11-01', '2027-02-01', '2027-05-01', '2027-08-01']);
     expect(third.every((e) => e.amountDue === 650_000)).toBe(true);
+  });
+
+  it('keeps an optional name so the same landlord\'s leases are easy to tell apart', async () => {
+    const d = offlineDevice();
+    const { lease, site, landlord } = await seed(d);
+    expect(leaseLabel(lease, landlord)).toBe("Mrs Owusu's lease");
+    const base = {
+      siteId: site.id,
+      landlordId: landlord.id,
+      rentAmount: lease.rentAmount,
+      periodMonths: lease.periodMonths,
+      startDate: lease.startDate,
+      endDate: lease.endDate,
+      advancePaid: lease.advancePaid,
+      depositPaid: lease.depositPaid,
+    };
+    const named = await d.actions.saveLease({ ...base, name: 'Room 2' }, lease.id);
+    expect(named.name).toBe('Room 2');
+    expect(leaseLabel(named, landlord)).toBe('Room 2 · Mrs Owusu');
+    const cleared = await d.actions.saveLease({ ...base, name: '  ' }, lease.id);
+    expect(cleared.name).toBeNull();
   });
 
   it('sends only the fields that changed', async () => {

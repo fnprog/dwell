@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectGroup, SelectGroupLabel, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
-import { cedi, fmtDate, parseMoneyField, periodLabel, toMoneyField } from '../data/format';
+import { cedi, fmtDate, leaseLabel, parseMoneyField, periodLabel, toMoneyField } from '../data/format';
 import { useDwellData } from '../data/derive';
 import { actions } from '../sync';
 import { FormError, useAction } from './ui';
@@ -670,7 +670,7 @@ function RoomSheet({ onDone }: { onDone: (message: string) => void }) {
                 <span className="flex min-w-0 flex-col gap-0.5">
                   <b className="text-[15px]">{site?.name ?? 'Site'}</b>
                   <span className={cn('text-[13px]', selected ? 'text-bone/70' : 'text-mu')}>
-                    {landlord?.name ?? 'Landlord'} · ends {fmtDate(lease.endDate)}
+                    {leaseLabel(lease, landlord)} · ends {fmtDate(lease.endDate)}
                   </span>
                 </span>
                 <span className={cn('shrink-0 text-right text-[13px] font-semibold whitespace-nowrap', selected ? 'text-bone/80' : 'text-mu')}>

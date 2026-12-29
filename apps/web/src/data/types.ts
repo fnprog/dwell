@@ -31,6 +31,7 @@ export interface Landlord extends Base {
 export interface Lease extends Base {
   siteId: string;
   landlordId: string;
+  name: string | null;
   rentAmount: number;
   periodMonths: number;
   startDate: string;

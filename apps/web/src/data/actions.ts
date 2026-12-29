@@ -98,6 +98,8 @@ export function agreementStatus(startDate: string, endDate: string | null, asOf:
 export interface LeaseInput {
   siteId: string;
   landlordId: string;
+  /** Optional label, useful when one landlord has several leases. */
+  name?: string | null;
   /** Rent for one period, in pesewas. */
   rentAmount: number;
   periodMonths: number;
@@ -270,6 +272,7 @@ export function createActions(engine: SyncEngine, today: () => string = todayLoc
       const fields = {
         siteId: input.siteId,
         landlordId: input.landlordId,
+        name: text(input.name),
         startDate: input.startDate,
         endDate: input.endDate,
         notes: text(input.notes),

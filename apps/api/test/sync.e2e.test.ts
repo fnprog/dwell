@@ -167,6 +167,7 @@ describe('two devices syncing offline-first', () => {
     const lease = await a.engine.create('leases', {
       siteId: site.id,
       landlordId: landlord.id,
+      name: 'Room 2 lease',
       rentAmount: 1_200_000,
       periodMonths: 6,
       startDate: '2026-11-01',
@@ -194,6 +195,7 @@ describe('two devices syncing offline-first', () => {
     const pulledLease = await b.db.entity('leases').get(lease.id);
     expect(pulledLease?.['rentAmount']).toBe(1_200_000);
     expect(pulledLease?.['periodMonths']).toBe(6);
+    expect(pulledLease?.['name']).toBe('Room 2 lease');
   });
 
   it('pushing the same change twice is harmless', async () => {

@@ -290,10 +290,11 @@ export function buildDwellData(args: {
   }
   for (const lease of args.leases) {
     const site = siteById.get(lease.siteId);
+    const namedLease = lease.name ? ` · ${lease.name}` : '';
     events.push({
       id: `lease-end-${lease.id}`,
       date: lease.endDate,
-      title: `${site?.name ?? 'Site'} lease ends`,
+      title: `${site?.name ?? 'Site'}${namedLease} lease ends`,
       subtitle: `${landlordName(args.landlords, lease.landlordId)} · renew or renegotiate`,
       tone: 'ink',
       ...hrefLease(lease.id),
@@ -301,7 +302,7 @@ export function buildDwellData(args: {
     events.push({
       id: `lease-decide-${lease.id}`,
       date: addDays(lease.endDate, -90),
-      title: `Decide on ${site?.name ?? 'the'} lease`,
+      title: `Decide on ${site?.name ?? 'the'}${namedLease} lease`,
       subtitle: '90 days before it ends',
       tone: 'gold',
       ...hrefLease(lease.id),
@@ -327,7 +328,7 @@ export function buildDwellData(args: {
         id: `rent-out-${entry.id}`,
         date: entry.dueDate,
         title: `Pay ${site?.name ?? 'landlord'} rent`,
-        subtitle: `${cedi(entry.amountDue)} to ${landlordName(args.landlords, lease.landlordId)}`,
+        subtitle: `${cedi(entry.amountDue)} to ${landlordName(args.landlords, lease.landlordId)}${lease.name ? ` · ${lease.name}` : ''}`,
         tone: 'coral',
         ...hrefLease(lease.id),
       });

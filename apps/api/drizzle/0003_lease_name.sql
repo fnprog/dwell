@@ -1,0 +1,1 @@
+ALTER TABLE "leases" ADD COLUMN "name" text;

@@ -81,6 +81,7 @@ export const leases = pgTable(
     ...syncColumns,
     siteId: uuid('site_id').notNull().references(() => sites.id),
     landlordId: uuid('landlord_id').notNull().references(() => landlords.id),
+    name: text('name'),
     rentAmount: money('rent_amount').notNull(),
     /** Length of one rent period in months (2, 3, 6, 12 ...). Set per agreement. */
     periodMonths: integer('period_months').notNull(),

@@ -8,7 +8,7 @@ import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import { UnitForm } from '../components/UnitForm';
 import { BackLink, Empty, FormError, PageHeader, confirmDelete, useAction } from '../components/ui';
-import { cedi, fmtDate, money, periodLabel, plural, relativeDays } from '../data/format';
+import { cedi, fmtDate, leaseLabel, money, periodLabel, plural, relativeDays } from '../data/format';
 import { useLandlords, useLeases, useScheduleEntries, useSites, useTenancies, useTenants, useUnits } from '../data/hooks';
 import { actions } from '../sync';
 
@@ -68,7 +68,7 @@ export function LeaseDetail() {
             ← {site?.name ?? 'Site'}
           </Link>
         }
-        title={`${landlord?.name ?? 'Landlord'}'s lease`}
+        title={leaseLabel(lease, landlord)}
         subtitle={`${site?.name} · ${fmtDate(lease.startDate)} to ${fmtDate(lease.endDate)}`}
         action={
           <Link to="/leases/$leaseId/edit" params={{ leaseId }} className={buttonVariants()}>

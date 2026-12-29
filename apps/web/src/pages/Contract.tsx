@@ -68,7 +68,7 @@ export function ContractPage() {
                 <h2 className="font-display text-[38px] leading-none font-extrabold max-[900px]:text-[32px]">
                   {site?.name ?? 'Site'}
                 </h2>
-                <p className="text-[13px] text-bmu">Landlord lease · {landlord?.name ?? 'Landlord'}</p>
+                <p className="text-[13px] text-bmu">Landlord lease · {lease.name ? `${lease.name} · ` : ''}{landlord?.name ?? 'Landlord'}</p>
                 <div className="grid grid-cols-2 gap-3 border-y border-[#d9d2c0] py-4 max-[900px]:gap-[9px]">
                   <div className={termBox}>
                     <span>Rent</span>

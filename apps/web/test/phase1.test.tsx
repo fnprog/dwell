@@ -48,6 +48,7 @@ describe('Phase 1 flow, as a person would do it on their phone', () => {
 
     // --- a lease, with a brand-new landlord created in the same form ---------------
     await user.click(await screen.findByRole('button', { name: 'Add lease' }));
+    await user.type(await screen.findByLabelText(/Lease name/), 'Ground floor');
     await user.type(await screen.findByLabelText(/New landlord's name/), 'Mrs Owusu');
     await user.type(screen.getByLabelText(/Rent you pay each period/), '12000');
     await user.click(screen.getByRole('button', { name: '6 mo' }));
@@ -59,7 +60,7 @@ describe('Phase 1 flow, as a person would do it on their phone', () => {
     await user.click(screen.getByRole('button', { name: 'Add lease' }));
 
     // --- lease page: schedule, then a room ----------------------------------------
-    await screen.findByRole('heading', { name: "Mrs Owusu's lease" });
+    await screen.findByRole('heading', { name: 'Ground floor · Mrs Owusu' });
     expect(screen.getByText('Rent you owe the landlord')).toBeInTheDocument();
     expect(screen.getAllByText('GHS 12,000.00').length).toBeGreaterThanOrEqual(2); // one per scheduled payment
     await user.click(screen.getByRole('button', { name: 'Add room' }));
@@ -115,7 +116,7 @@ describe('Phase 1 flow, as a person would do it on their phone', () => {
     // --- the tenant leaves early: the room is vacant from the next day -----------------------------
     await user.click(screen.getByRole('link', { name: 'Portfolio' }));
     await user.click(await screen.findByRole('link', { name: /Spintex house/ }));
-    await user.click(await screen.findByRole('link', { name: "Mrs Owusu's lease" }));
+    await user.click(await screen.findByRole('link', { name: 'Ground floor · Mrs Owusu' }));
     await user.click(await screen.findByRole('link', { name: /Room 2/ }));
     await user.click(await screen.findByRole('button', { name: 'Tenant is leaving' }));
     setDate(/Last day in the room/, leftOn);

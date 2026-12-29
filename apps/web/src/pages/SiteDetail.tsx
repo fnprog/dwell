@@ -10,7 +10,7 @@ import { BackLink, Empty, FormError, PageHeader, confirmDelete, useAction } from
 import { UnitForm } from '../components/UnitForm';
 import { OsmMap } from '../components/MapArt';
 import { useSites } from '../data/hooks';
-import { cedi, fmtDate, monthly, plural, relativeDays } from '../data/format';
+import { cedi, fmtDate, leaseLabel, monthly, plural, relativeDays } from '../data/format';
 import { useDwellData } from '../data/derive';
 import { actions } from '../sync';
 import type { Landlord, Lease } from '../data/types';
@@ -134,13 +134,13 @@ export function SiteDetail() {
             to="/leases/$leaseId"
             params={{ leaseId: primaryLease.id }}
             className="flex flex-col gap-3 rounded-[28px] bg-bone p-6 text-bink transition-transform duration-250 ease-[var(--ease)] hover:-translate-y-1 hover:-rotate-[0.4deg] max-[640px]:rounded-[26px] max-[640px]:p-5"
-            aria-label={`${landlord?.name ?? 'Landlord'}'s lease`}
+            aria-label={leaseLabel(primaryLease, landlord)}
           >
             <div className="flex items-center justify-between gap-3.5">
               <span className="text-xs font-semibold tracking-[0.01em] text-bmu">Your lease</span>
               <ArrowRight className="size-[18px] text-bmu" strokeWidth={1.8} />
             </div>
-            <span className="font-display text-[34px] leading-[1.05] font-extrabold">{landlord?.name ?? 'Landlord'}</span>
+            <span className="font-display text-[34px] leading-[1.05] font-extrabold">{leaseLabel(primaryLease, landlord)}</span>
             <span className="text-bmu">{cedi(primaryLease.rentAmount)} every {primaryLease.periodMonths} months</span>
             <span className="mt-1.5 flex flex-col gap-1.5">
               <span className="flex h-3.5 overflow-hidden rounded-full bg-[#d9d2c0]">
@@ -166,10 +166,10 @@ export function SiteDetail() {
                     to="/leases/$leaseId"
                     params={{ leaseId: item.id }}
                     className="flex items-center justify-between gap-3 rounded-2xl border border-[#d9d2c0] bg-white/45 p-3 transition-colors hover:bg-white/70"
-                    aria-label={`${leaseLandlord?.name ?? 'Landlord'}'s lease`}
+                    aria-label={leaseLabel(item, leaseLandlord)}
                   >
                     <span className="flex min-w-0 flex-col gap-0.5">
-                      <b className="truncate">{leaseLandlord?.name ?? 'Landlord'}</b>
+                      <b className="truncate">{leaseLabel(item, leaseLandlord)}</b>
                       <span className="text-[13px] text-bmu">
                         {cedi(item.rentAmount)} every {item.periodMonths} months
                       </span>
@@ -234,7 +234,7 @@ export function SiteDetail() {
                   {room.state === 'occupied' ? room.tenantName : room.state === 'vacant' ? `${plural(room.vacantDays, 'day')} empty` : 'Not lettable'}
                 </span>
                 <span className="text-xs text-mu">
-                  Lease · {roomLandlord?.name ?? 'Landlord'} · ends {fmtDate(room.lease.endDate)}
+                  Lease · {leaseLabel(room.lease, roomLandlord)} · ends {fmtDate(room.lease.endDate)}
                 </span>
                 <span className="mt-auto flex flex-wrap gap-4">
                   <span className="flex flex-col gap-px">
@@ -281,7 +281,7 @@ export function SiteDetail() {
                 className="flex items-center justify-between gap-3.5 rounded-[28px] border border-ln bg-s1 p-5"
               >
                 <span className="flex flex-col">
-                  <b>{data.landlords.find((l) => l.id === item.landlordId)?.name ?? 'Landlord'}</b>
+                  <b>{leaseLabel(item, data.landlords.find((l) => l.id === item.landlordId))}</b>
                   <span className="text-[13px] text-mu">{fmtDate(item.startDate)} to {fmtDate(item.endDate)}</span>
                 </span>
                 <Badge>{cedi(monthly(item.rentAmount, item.periodMonths))}/mo</Badge>
@@ -391,7 +391,7 @@ function AddRoomDialog({
                     )}
                   >
                     <span className="flex min-w-0 flex-col gap-0.5">
-                      <b className="truncate text-[15px]">{landlord?.name ?? 'Landlord'}</b>
+                      <b className="truncate text-[15px]">{leaseLabel(item, landlord)}</b>
                       <span className="text-[13px] text-mu">Ends {fmtDate(item.endDate)}</span>
                     </span>
                     <span className="shrink-0 text-right text-[13px] font-semibold whitespace-nowrap text-mu">

@@ -13,6 +13,16 @@ export function periodLabel(months: number): string {
   return months === 1 ? '1 month' : `${months} months`;
 }
 
+/** Name a lease by its label when set, otherwise by its landlord. */
+export function leaseLabel(
+  lease: { name?: string | null },
+  landlord?: { name?: string | null } | null,
+): string {
+  const owner = landlord?.name || 'Landlord';
+  const name = lease.name?.trim();
+  return name ? `${name} · ${owner}` : `${owner}'s lease`;
+}
+
 export const money = formatGHS;
 
 /**

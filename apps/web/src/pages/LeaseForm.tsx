@@ -33,6 +33,7 @@ function LeaseFormBody(props: { siteId: string; lease?: Lease; onCancel?: () => 
   const landlords = useLandlords();
   const { error, busy, run } = useAction();
 
+  const [name, setName] = useState(lease?.name ?? '');
   const [landlordId, setLandlordId] = useState(lease?.landlordId ?? '');
   const [newLandlord, setNewLandlord] = useState('');
   const [newLandlordPhone, setNewLandlordPhone] = useState('');
@@ -81,6 +82,7 @@ function LeaseFormBody(props: { siteId: string; lease?: Lease; onCancel?: () => 
         {
           siteId,
           landlordId: chosenLandlord,
+          name,
           rentAmount: rentAmount ?? 0,
           periodMonths: Number(period),
           startDate,
@@ -97,6 +99,18 @@ function LeaseFormBody(props: { siteId: string; lease?: Lease; onCancel?: () => 
 
   return (
     <form className="flex flex-1 flex-col gap-4" onSubmit={submit}>
+        <div className={FIELD}>
+          <Label htmlFor="lease-name">Lease name</Label>
+          <Input
+            id="lease-name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="e.g. Room 2, or Whole house"
+          />
+          <span className="text-xs font-normal text-mu">
+            Optional. Helps tell leases apart when the same landlord has several.
+          </span>
+        </div>
         <div className={FIELD}>
           <Label htmlFor="lease-landlord">Landlord</Label>
           {landlords.length > 0 && (
