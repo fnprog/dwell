@@ -33,8 +33,7 @@ export function Login() {
           <span className="font-display text-[30px] font-extrabold tracking-[-0.04em] text-tx">Dwell</span>
         </a>
 
-        <div className="mt-auto flex flex-col gap-2.5">
-          <span className="text-xs font-semibold tracking-[0.01em] text-gold">Subrent Manager · Ghana</span>
+        <div className="flex flex-col gap-2.5">
           <h1 className="font-display text-[clamp(40px,4vw,58px)] leading-none font-extrabold tracking-[-0.04em]">
             Welcome
             <br />
