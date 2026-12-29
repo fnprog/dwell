@@ -81,7 +81,7 @@ function DialogContent({
       >
         <Sheet.Portal>
           <Sheet.View
-            className="top-0 h-[calc(var(--silk-100-lvh-dvh-pct)+60px)]"
+            className="top-0 z-[70] h-[calc(var(--silk-100-lvh-dvh-pct)+60px)]"
             detents="72lvh"
             nativeEdgeSwipePrevention={true}
             swipeOvershoot={false}

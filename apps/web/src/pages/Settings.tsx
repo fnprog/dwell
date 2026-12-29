@@ -44,17 +44,19 @@ export function SettingsPage() {
       />
 
       <section className="grid grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] gap-6 max-[900px]:grid-cols-1">
-        <Card className="flex flex-wrap items-center gap-[22px] px-8 py-[30px]">
-          <span className="flex size-[84px] shrink-0 items-center justify-center rounded-full bg-gold font-display text-[36px] font-extrabold text-ink">
-            {initials(name).slice(0, 1)}
-          </span>
-          <div className="flex flex-col gap-0.5">
+        <Card className="relative flex flex-wrap items-center justify-center gap-[22px] px-8 py-[30px] max-[900px]:flex-col max-[900px]:items-center max-[900px]:gap-5 max-[900px]:px-5 max-[900px]:py-7">
+          <div className="relative shrink-0">
+            <span className="flex size-[84px] items-center justify-center rounded-full bg-gold font-display text-[36px] font-extrabold text-ink">
+              {initials(name).slice(0, 1)}
+            </span>
+            <div className="absolute -top-2 right-0 translate-x-1/3">
+              <SyncBadge />
+            </div>
+          </div>
+          <div className="flex flex-col items-center gap-0.5 text-center">
             <span className="font-display text-[32px] leading-[1.05] font-extrabold">{name}</span>
             <span className="text-mu">{session.user.email}</span>
-            <Badge tone="gold" className="mt-2 self-start">Partner</Badge>
-          </div>
-          <div className="ml-auto">
-            <SyncBadge />
+            <Badge tone="gold" className="mt-2 self-center">Partner</Badge>
           </div>
         </Card>
         <div className="flex flex-col gap-2.5 rounded-[28px] bg-bone p-7 text-bink">
@@ -198,11 +200,11 @@ export function SettingsPage() {
         </Card>
       </section>
 
-      <Card className="flex flex-wrap items-center gap-3.5 p-6">
+      <Card className="flex flex-wrap items-center gap-3.5 p-6 text-center">
         <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-gold text-ink">
           <ShieldCheck className="size-[22px]" strokeWidth={1.8} />
         </span>
-        <span className="flex-1">
+        <span className="flex-1 w-full">
           <b>Nothing leaves without you.</b>
           <span className="block text-[13px] text-mu">
             Dwell works offline, saves on this device first, and reconciles with your partner when the signal returns.

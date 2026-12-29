@@ -72,8 +72,8 @@ export function CalendarPage() {
 
       <section className="grid grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)] items-start gap-6 max-[900px]:grid-cols-1">
         <Card className="p-7 max-[900px]:p-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-2 max-[900px]:w-full">
+          <div className="flex items-center justify-between gap-3 max-[900px]:flex-col max-[900px]:items-stretch max-[900px]:gap-3">
+            <div className="flex min-w-0 items-center gap-2">
               <button
                 type="button"
                 className="flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-full border border-ln bg-s1 text-tx transition-[transform,background-color] hover:bg-s2 active:scale-90 max-[900px]:size-10"
@@ -90,7 +90,7 @@ export function CalendarPage() {
               >
                 <ChevronRight className="size-[18px]" strokeWidth={1.8} />
               </button>
-              <h2 className="ml-2 min-w-0 truncate font-display text-[28px] font-extrabold max-[900px]:ml-1 max-[900px]:text-[22px]">{fmtMonthYear(cursorDate)}</h2>
+              <h2 className="ml-2 min-w-0 font-display text-[28px] font-extrabold max-[900px]:ml-1 max-[900px]:flex-1 max-[900px]:truncate max-[900px]:text-[22px]">{fmtMonthYear(cursorDate)}</h2>
             </div>
             <div className="flex items-center gap-2 max-[900px]:w-full max-[900px]:justify-between">
               <Button
