@@ -592,17 +592,15 @@ function SiteSheet({ onDone }: { onDone: (message: string) => void }) {
           </SelectContent>
         </Select>
       </div>
-      <div className={FIELD}>
-        <Label htmlFor="sheet-site-address">Address</Label>
-        <Input
-          id="sheet-site-address"
-          className={LIGHT_INPUT}
-          value={address}
-          onChange={(event) => setAddress(event.target.value)}
-          placeholder="e.g. 12 Palm Avenue, Osu, Accra"
-        />
-      </div>
-      <SiteCoordinates address={address} lat={lat} lng={lng} onLatChange={setLat} onLngChange={setLng} compact />
+      <SiteCoordinates
+        address={address}
+        onAddressChange={setAddress}
+        lat={lat}
+        lng={lng}
+        onLatChange={setLat}
+        onLngChange={setLng}
+        compact
+      />
       <FormError message={error} />
       <div className={ACTIONS}>
         <Button type="submit" variant="gold" className={ACTION_BTN} disabled={busy}>

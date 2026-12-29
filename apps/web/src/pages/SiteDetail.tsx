@@ -14,7 +14,7 @@ import { cedi, fmtDate, leaseLabel, monthly, periodLabel, plural, relativeDays }
 import { useDwellData, type RoomInfo } from '../data/derive';
 import { actions } from '../sync';
 import type { Landlord, Lease } from '../data/types';
-import { SITE_TYPES, SiteDialog } from './Sites';
+import { SITE_TYPES, SiteCoverPhoto, SiteDialog } from './Sites';
 import { LeaseDialog } from './LeaseForm';
 
 const SITE_GRID = 'grid grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] gap-6 max-[900px]:grid-cols-1';
@@ -54,28 +54,40 @@ export function SiteDetail() {
   const nextLease = [...displayLeases].sort((a, b) => a.endDate.localeCompare(b.endDate))[0];
   const full = info.vacant === 0 && info.total > 0;
 
+  const header = (
+    <PageHeader
+      back={<BackLink to="/sites">Sites</BackLink>}
+      title={site.name}
+      subtitle={`${type}${site.address ? ` · ${site.address}` : ''}`}
+      action={
+        <>
+          <Button onClick={() => setEditing((open) => !open)}>
+            <Pencil className="size-[17px]" strokeWidth={1.8} />
+            {editing ? 'Close' : 'Edit'}
+          </Button>
+          <Button
+            variant={displayLeases.length > 0 ? 'outline' : 'gold'}
+            aria-label={addingLease ? 'Close add lease' : 'Add lease'}
+            onClick={() => setAddingLease((open) => !open)}
+          >
+            <Plus className="size-[18px]" strokeWidth={2.4} /> Add lease
+          </Button>
+        </>
+      }
+    />
+  );
+
   return (
     <div className="flex flex-col gap-11 font-sans text-tx max-[900px]:gap-[26px]">
-      <PageHeader
-        back={<BackLink to="/sites">Sites</BackLink>}
-        title={site.name}
-        subtitle={`${type}${site.address ? ` · ${site.address}` : ''}`}
-        action={
-          <>
-            <Button onClick={() => setEditing((open) => !open)}>
-              <Pencil className="size-[17px]" strokeWidth={1.8} />
-              {editing ? 'Close' : 'Edit'}
-            </Button>
-            <Button
-              variant={displayLeases.length > 0 ? 'outline' : 'gold'}
-              aria-label={addingLease ? 'Close add lease' : 'Add lease'}
-              onClick={() => setAddingLease((open) => !open)}
-            >
-              <Plus className="size-[18px]" strokeWidth={2.4} /> Add lease
-            </Button>
-          </>
-        }
-      />
+      {site.photoFileKey ? (
+        <header className="relative isolate flex min-h-[280px] flex-col justify-end overflow-hidden rounded-[32px] border border-ln bg-s1 px-8 pt-24 pb-7 max-[900px]:min-h-[230px] max-[900px]:rounded-[26px] max-[900px]:px-5 max-[900px]:pt-20 max-[900px]:pb-6">
+          <SiteCoverPhoto fileKey={site.photoFileKey} className="absolute inset-0 -z-20 size-full object-cover" />
+          <div className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,rgba(14,13,11,0.12)_0%,rgba(14,13,11,0.48)_48%,rgba(14,13,11,0.94)_100%)]" />
+          {header}
+        </header>
+      ) : (
+        header
+      )}
 
       {editing && <SiteDialog site={site} onClose={() => setEditing(false)} />}
       {addingLease && <LeaseDialog siteId={siteId} onClose={() => setAddingLease(false)} />}

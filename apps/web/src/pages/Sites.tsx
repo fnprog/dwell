@@ -146,17 +146,14 @@ function SiteForm(props: { site?: Site; onDone?: () => void; onCancel?: () => vo
           </SelectContent>
         </Select>
       </div>
-      <div className={FIELD}>
-        <Label htmlFor="site-address">Address</Label>
-        <Input
-          id="site-address"
-          className={LIGHT_INPUT}
-          value={address}
-          onChange={(e) => setAddress(e.target.value)}
-          placeholder="e.g. 12 Palm Avenue, Osu, Accra"
-        />
-      </div>
-      <SiteCoordinates address={address} lat={lat} lng={lng} onLatChange={setLat} onLngChange={setLng} />
+      <SiteCoordinates
+        address={address}
+        onAddressChange={setAddress}
+        lat={lat}
+        lng={lng}
+        onLatChange={setLat}
+        onLngChange={setLng}
+      />
       <div className={FIELD}>
         <Label htmlFor="site-notes">Notes</Label>
         <Input
@@ -387,7 +384,13 @@ function Metric({
   );
 }
 
-function SiteCoverPhoto({ fileKey }: { fileKey: string }) {
+export function SiteCoverPhoto({
+  fileKey,
+  className = 'absolute inset-0 size-full object-cover',
+}: {
+  fileKey: string;
+  className?: string;
+}) {
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => {
     let alive = true;
@@ -402,7 +405,7 @@ function SiteCoverPhoto({ fileKey }: { fileKey: string }) {
     };
   }, [fileKey]);
   if (!url) return null;
-  return <img src={url} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />;
+  return <img src={url} alt="" loading="lazy" className={className} onError={() => setUrl(null)} />;
 }
 
 function SiteCard({ info }: { info: NonNullable<ReturnType<typeof useDwellData>>['siteInfos'][number] }) {
@@ -419,7 +422,12 @@ function SiteCard({ info }: { info: NonNullable<ReturnType<typeof useDwellData>>
     >
       <span className="relative grid h-[164px] place-items-center border-b border-ln bg-s2 text-mu after:absolute after:inset-x-0 after:bottom-0 after:h-[3px] after:bg-[linear-gradient(90deg,transparent,#3b382f,transparent)]">
         <BuildingArt width={110} height={90} />
-        {info.site.photoFileKey && <SiteCoverPhoto fileKey={info.site.photoFileKey} />}
+        {info.site.photoFileKey && (
+          <>
+            <SiteCoverPhoto fileKey={info.site.photoFileKey} />
+            <span className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(14,13,11,0.38)_0%,transparent_36%,transparent_54%,rgba(14,13,11,0.78)_100%)]" />
+          </>
+        )}
         <Badge className="absolute top-3 left-3">{type}</Badge>
         {info.vacant > 0 && (
           <Badge tone="warn" className="absolute top-3 right-3">

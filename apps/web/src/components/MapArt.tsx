@@ -60,6 +60,7 @@ export function OsmMap({
   const mapRef = useRef<LeafletMap | null>(null);
   const layerRef = useRef<LayerGroup | null>(null);
   const onSelectRef = useRef(onSelect);
+  const prevSelectedRef = useRef<string | null>(null);
   const [ready, setReady] = useState(false);
   onSelectRef.current = onSelect;
 
@@ -123,15 +124,16 @@ export function OsmMap({
       map.flyTo([chosen.site.lat, chosen.site.lng], Math.max(map.getZoom(), 13), {
         duration: 0.8,
       });
-    } else if (located.length > 1) {
+    } else if (located.length > 1 && prevSelectedRef.current == null) {
       const bounds = L.latLngBounds(located.map((site) => [site.site.lat!, site.site.lng!] as const));
       map.fitBounds(bounds, { padding: [44, 44], maxZoom: 15 });
-    } else if (located.length === 1) {
+    } else if (located.length === 1 && prevSelectedRef.current == null) {
       const only = located[0]!;
       map.flyTo([only.site.lat!, only.site.lng!], 13, { duration: 0.8 });
-    } else {
+    } else if (located.length === 0) {
       map.setView(ACCRA, 11);
     }
+    prevSelectedRef.current = chosen?.site.id ?? null;
   }, [ready, sites, selectedId]);
 
   return <div ref={containerRef} className="osm-map" aria-label="OpenStreetMap of your sites" />;

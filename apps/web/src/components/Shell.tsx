@@ -92,7 +92,13 @@ export function Shell() {
       <div className="relative flex min-h-dvh bg-bg font-sans text-tx">
         <Sidebar path={location} />
         <div className="flex min-w-0 flex-1 flex-col">
-          <div className="relative flex w-full flex-1 flex-col gap-11 px-12 pt-7 pb-16 max-[1180px]:px-8 max-[900px]:mx-auto max-[900px]:max-w-[680px] max-[900px]:gap-[26px] max-[900px]:px-5 max-[900px]:pt-6 max-[900px]:pb-[calc(124px+env(safe-area-inset-bottom))] print:max-w-none print:gap-0 print:p-0">
+          <div
+            className={cn(
+              'relative flex w-full flex-1 flex-col',
+              location !== '/map' &&
+                'gap-11 px-12 pt-7 pb-16 max-[1180px]:px-8 max-[900px]:mx-auto max-[900px]:max-w-[680px] max-[900px]:gap-[26px] max-[900px]:px-5 max-[900px]:pt-6 max-[900px]:pb-[calc(124px+env(safe-area-inset-bottom))] print:max-w-none print:gap-0 print:p-0',
+            )}
+          >
             <Outlet />
           </div>
         </div>
