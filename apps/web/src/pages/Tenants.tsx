@@ -10,7 +10,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
 import { BackLink, Empty, FormError, PageHeader, confirmDelete, useAction } from '../components/ui';
 import { useOverlay } from '../components/overlays';
-import { cedi, fmtDate, initials, periodLabel, plural } from '../data/format';
+import { cedi, fmtDate, initials, leaseLabel, monthly, periodLabel, plural } from '../data/format';
 import { useDwellData } from '../data/derive';
 import { useTenants } from '../data/hooks';
 import { isUnsynced } from '../data/types';
@@ -161,7 +161,11 @@ export function TenantsPage() {
           aria-label="Landlords"
         >
           {landlords.map((landlord) => {
-            const leases = data.leases.filter((lease) => lease.landlordId === landlord.id);
+            const leases = data.leases
+              .filter((lease) => lease.landlordId === landlord.id)
+              .sort((a, b) => a.endDate.localeCompare(b.endDate));
+            const monthlyTotal = leases.reduce((sum, lease) => sum + monthly(lease.rentAmount, lease.periodMonths), 0);
+            const firstLease = leases[0];
             return (
               <div key={landlord.id} className={cn(PERSON_CARD, 'hover:bg-s2')}>
                 <span className="flex size-[72px] shrink-0 items-center justify-center rounded-full bg-sky font-display text-[32px] font-extrabold text-ink max-[900px]:size-12 max-[900px]:text-xl">
@@ -174,21 +178,47 @@ export function TenantsPage() {
                 <span className="flex min-w-0 flex-col gap-px max-[900px]:col-start-2 max-[900px]:row-start-2 max-[900px]:flex-row max-[900px]:items-baseline max-[900px]:gap-1.5">
                   <b>{plural(leases.length, 'lease')}</b>
                   <span className="text-[13px] text-mu">
-                    {leases[0] ? `Ends ${fmtDate(leases[0].endDate)}` : 'No lease'}
+                    {firstLease
+                      ? leases.length === 1
+                        ? `Ends ${fmtDate(firstLease.endDate)}`
+                        : `Nearest ends ${fmtDate(firstLease.endDate)}`
+                      : 'No lease'}
                   </span>
                 </span>
                 <span className="flex min-w-0 flex-col gap-px text-right max-[900px]:hidden">
-                  <b className="text-[17px] font-bold tabular-nums">{leases[0] ? cedi(leases[0].rentAmount) : '—'}</b>
+                  <b className="text-[17px] font-bold tabular-nums">
+                    {leases.length === 1 && firstLease
+                      ? cedi(firstLease.rentAmount)
+                      : leases.length > 1
+                        ? cedi(monthlyTotal)
+                        : '—'}
+                  </b>
                   <span className="text-[13px] text-mu">
-                    {leases[0] ? `every ${periodLabel(leases[0].periodMonths)}` : ''}
+                    {leases.length === 1 && firstLease
+                      ? `every ${periodLabel(firstLease.periodMonths)}`
+                      : leases.length > 1
+                        ? 'a month in total'
+                        : ''}
                   </span>
                 </span>
-                <span className="flex items-center gap-2.5 justify-self-end max-[900px]:col-start-3 max-[900px]:row-span-2 max-[900px]:row-start-1 max-[900px]:self-center">
-                  {leases[0] && (
-                    <Link to="/leases/$leaseId" params={{ leaseId: leases[0].id }}>
-                      <Badge tone="sky">Lease</Badge>
+                <span className="flex max-w-[170px] flex-col items-end gap-1 justify-self-end max-[900px]:col-start-3 max-[900px]:row-span-2 max-[900px]:row-start-1 max-[900px]:self-center">
+                  {leases.length === 1 && firstLease && (
+                    <Link to="/leases/$leaseId" params={{ leaseId: firstLease.id }} aria-label={leaseLabel(firstLease, landlord)}>
+                      <Badge tone="sky">{firstLease.name || 'Lease'}</Badge>
                     </Link>
                   )}
+                  {leases.length > 1 &&
+                    leases.map((lease) => (
+                      <Link
+                        key={lease.id}
+                        to="/leases/$leaseId"
+                        params={{ leaseId: lease.id }}
+                        aria-label={leaseLabel(lease, landlord)}
+                        className="max-w-full truncate rounded-full bg-sky px-2.5 py-1 text-[11px] font-semibold text-ink transition-opacity hover:opacity-80"
+                      >
+                        {lease.name || `Ends ${fmtDate(lease.endDate)}`}
+                      </Link>
+                    ))}
                 </span>
               </div>
             );

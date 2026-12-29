@@ -1,10 +1,11 @@
+import { Link } from '@tanstack/react-router';
 import { useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { BackLink, Empty, Field, FormError, Loading, PageHeader, confirmDelete, useAction } from '../components/ui';
-import { plural } from '../data/format';
-import { useLandlords, useLeases } from '../data/hooks';
+import { fmtDate, leaseLabel, plural } from '../data/format';
+import { useLandlords, useLeases, useSites } from '../data/hooks';
 import type { Landlord } from '../data/types';
 import { actions } from '../sync';
 
@@ -50,11 +51,12 @@ function LandlordForm(props: { landlord?: Landlord; onDone?: () => void }) {
 export function LandlordsPage() {
   const landlords = useLandlords();
   const leases = useLeases();
+  const sites = useSites();
   const [adding, setAdding] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const { error, run } = useAction();
 
-  if (!landlords || !leases) return <Loading />;
+  if (!landlords || !leases || !sites) return <Loading />;
   const sorted = [...landlords].sort((a, b) => a.name.localeCompare(b.name));
 
   return (
@@ -81,7 +83,9 @@ export function LandlordsPage() {
       ) : (
         <ul className="m-0 flex list-none flex-col gap-3 p-0">
           {sorted.map((landlord) => {
-            const count = leases.filter((l) => l.landlordId === landlord.id).length;
+            const mine = leases
+              .filter((l) => l.landlordId === landlord.id)
+              .sort((a, b) => a.endDate.localeCompare(b.endDate));
             return (
               <li key={landlord.id}>
                 <Card className="p-6">
@@ -91,9 +95,26 @@ export function LandlordsPage() {
                     <>
                       <div className="font-semibold">{landlord.name}</div>
                       <div className="text-[13px] text-mu">
-                        {landlord.phone ?? 'No phone'} · {plural(count, 'lease')}
+                        {landlord.phone ?? 'No phone'} · {plural(mine.length, 'lease')}
                       </div>
                       {landlord.notes && <div className="text-[13px] text-mu">{landlord.notes}</div>}
+                      {mine.length > 0 && (
+                        <div className="mt-3 flex flex-wrap gap-2">
+                          {mine.map((lease) => (
+                            <Link
+                              key={lease.id}
+                              to="/leases/$leaseId"
+                              params={{ leaseId: lease.id }}
+                              className="inline-flex items-center gap-1.5 rounded-full border border-ln bg-s2 px-3 py-1.5 text-xs font-semibold text-tx transition-colors hover:border-gold hover:bg-s3"
+                            >
+                              {leaseLabel(lease, landlord)}
+                              <span className="font-normal text-mu">
+                                {sites.find((s) => s.id === lease.siteId)?.name ?? 'Site'} · ends {fmtDate(lease.endDate)}
+                              </span>
+                            </Link>
+                          ))}
+                        </div>
+                      )}
                       <div className="mt-2.5 grid grid-cols-2 gap-3">
                         <Button onClick={() => setEditingId(landlord.id)}>Edit</Button>
                         <Button

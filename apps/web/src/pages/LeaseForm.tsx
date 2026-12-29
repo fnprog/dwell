@@ -31,6 +31,7 @@ function LeaseFormBody(props: { siteId: string; lease?: Lease; onCancel?: () => 
   const { siteId, lease, onCancel } = props;
   const navigate = useNavigate();
   const landlords = useLandlords();
+  const leases = useLeases();
   const { error, busy, run } = useAction();
 
   const [name, setName] = useState(lease?.name ?? '');
@@ -46,8 +47,12 @@ function LeaseFormBody(props: { siteId: string; lease?: Lease; onCancel?: () => 
   const [deposit, setDeposit] = useState(toMoneyField(lease?.depositPaid));
   const [notes, setNotes] = useState(lease?.notes ?? '');
 
-  if (!landlords) return <p className="p-4 text-sm text-mu">Loading…</p>;
+  if (!landlords || !leases) return <p className="p-4 text-sm text-mu">Loading…</p>;
   const choosingNew = landlordId === NEW_LANDLORD || (landlords.length === 0 && !lease);
+  const nameClash =
+    !choosingNew &&
+    Boolean(landlords.find((l) => l.id === landlordId)) &&
+    leases.some((item) => item.siteId === siteId && item.landlordId === landlordId && item.id !== lease?.id);
   const sortedLandlords = [...landlords].sort((a, b) => a.name.localeCompare(b.name));
   const landlordItems = [
     ...sortedLandlords.map((l) => ({ label: l.name, value: l.id })),
@@ -106,9 +111,12 @@ function LeaseFormBody(props: { siteId: string; lease?: Lease; onCancel?: () => 
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="e.g. Room 2, or Whole house"
+            required={nameClash}
           />
           <span className="text-xs font-normal text-mu">
-            Optional. Helps tell leases apart when the same landlord has several.
+            {nameClash
+              ? 'This landlord already has a lease on this site. Name this one so the two are easy to tell apart.'
+              : 'Optional. Helps tell leases apart when the same landlord has several.'}
           </span>
         </div>
         <div className={FIELD}>

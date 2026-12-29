@@ -11,8 +11,8 @@ import { cn } from '@/lib/utils';
 import { UnitForm } from '../components/UnitForm';
 import { BackLink, Empty, FormError, PageHeader, confirmDelete, useAction } from '../components/ui';
 import { useOverlay } from '../components/overlays';
-import { cedi, fmtDate, initials, money, periodLabel, plural, relativeDays } from '../data/format';
-import { useLeases, usePayments, useScheduleEntries, useSites, useTenancies, useTenants, useUnits } from '../data/hooks';
+import { cedi, fmtDate, initials, leaseLabel, money, periodLabel, plural, relativeDays } from '../data/format';
+import { useLandlords, useLeases, usePayments, useScheduleEntries, useSites, useTenancies, useTenants, useUnits } from '../data/hooks';
 import type { Tenancy } from '../data/types';
 import { actions } from '../sync';
 
@@ -64,6 +64,7 @@ export function UnitDetail() {
   const navigate = useNavigate();
   const units = useUnits();
   const leases = useLeases();
+  const landlords = useLandlords();
   const sites = useSites();
   const tenancies = useTenancies();
   const tenants = useTenants();
@@ -74,7 +75,7 @@ export function UnitDetail() {
   const { error, run } = useAction();
   const { openAdd } = useOverlay();
 
-  if (!units || !leases || !sites || !tenancies || !tenants || !entries || !payments) {
+  if (!units || !leases || !landlords || !sites || !tenancies || !tenants || !entries || !payments) {
     return <p className="p-4 text-sm text-mu">Loading…</p>;
   }
   const unit = units.find((u) => u.id === unitId);
@@ -89,6 +90,7 @@ export function UnitDetail() {
   const lease = leases.find((l) => l.id === unit.leaseId);
   if (!lease) return <Empty>This room's lease no longer exists.</Empty>;
   const site = sites.find((s) => s.id === lease.siteId);
+  const landlord = landlords.find((l) => l.id === lease.landlordId);
 
   const today = todayLocal();
   const tenantById = new Map(tenants.map((t) => [t.id, t]));
@@ -114,7 +116,7 @@ export function UnitDetail() {
       <PageHeader
         back={<BackLink to="/sites/$siteId" params={{ siteId: lease.siteId }}>{site?.name ?? 'Site'}</BackLink>}
         title={unit.name}
-        subtitle={`${site?.name} · ${unit.name} · ${current ? `let to ${tenant?.name}` : 'empty'}`}
+        subtitle={`${site?.name} · ${leaseLabel(lease, landlord)} · ${unit.name} · ${current ? `let to ${tenant?.name}` : 'empty'}`}
         action={
           <>
             {tenant?.phone && (

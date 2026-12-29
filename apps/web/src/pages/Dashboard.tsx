@@ -17,7 +17,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
-import { cedi, dueIn, fmtDate, fmtDayMonth, initials, num, plural } from '../data/format';
+import { cedi, dueIn, fmtDate, fmtDayMonth, initials, leaseLabel, num, plural } from '../data/format';
 import { rentSeries, useDwellData, type DiaryEvent } from '../data/derive';
 import { useOverlay } from '../components/overlays';
 import { Logo, ProgressRing } from '../components/Icon';
@@ -240,28 +240,37 @@ export function Dashboard() {
           <p className="text-mu">No rooms yet. Add a site and lease to start.</p>
         ) : (
           <div className="grid grid-cols-[repeat(auto-fill,minmax(250px,1fr))] gap-2.5 max-[900px]:grid-cols-1">
-            {data.rooms.map((entry) => (
-              <Link
-                key={entry.unit.id}
-                to="/units/$unitId"
-                params={{ unitId: entry.unit.id }}
-                className="flex flex-col gap-[5px] rounded-[18px] border border-transparent bg-s2 px-[18px] py-4 transition-[border-color,transform] duration-200 ease-[var(--ease)] hover:-translate-y-0.5 hover:border-[#4b473d]"
-              >
-                <span className="flex w-full items-center justify-between gap-3.5">
-                  <b>{entry.site.name} · {entry.unit.name}</b>
-                  <Badge tone={entry.state === 'occupied' ? 'ok' : entry.state === 'vacant' ? 'warn' : 'default'}>
-                    {entry.state === 'occupied' ? 'Let' : entry.state === 'vacant' ? 'Empty' : entry.state === 'off_market' ? 'Off' : 'Soon'}
-                  </Badge>
-                </span>
-                <span className="text-[13px] text-mu">
-                  {entry.state === 'occupied'
-                    ? `${entry.tenantName} · ${cedi(entry.monthlyRent)} a month`
-                    : entry.state === 'vacant'
-                      ? `${plural(entry.vacantDays, 'day')} empty · ${cedi(entry.monthlyCost)} a month to hold`
-                      : 'Not lettable right now'}
-                </span>
-              </Link>
-            ))}
+            {data.rooms.map((entry) => {
+              const multiLeaseSite =
+                (data.siteInfos.find((info) => info.site.id === entry.site.id)?.activeLeases.length ?? 0) > 1;
+              return (
+                <Link
+                  key={entry.unit.id}
+                  to="/units/$unitId"
+                  params={{ unitId: entry.unit.id }}
+                  className="flex flex-col gap-[5px] rounded-[18px] border border-transparent bg-s2 px-[18px] py-4 transition-[border-color,transform] duration-200 ease-[var(--ease)] hover:-translate-y-0.5 hover:border-[#4b473d]"
+                >
+                  <span className="flex w-full items-center justify-between gap-3.5">
+                    <b>{entry.site.name} · {entry.unit.name}</b>
+                    <Badge tone={entry.state === 'occupied' ? 'ok' : entry.state === 'vacant' ? 'warn' : 'default'}>
+                      {entry.state === 'occupied' ? 'Let' : entry.state === 'vacant' ? 'Empty' : entry.state === 'off_market' ? 'Off' : 'Soon'}
+                    </Badge>
+                  </span>
+                  {multiLeaseSite && (
+                    <span className="text-xs text-mu">
+                      {leaseLabel(entry.lease, data.landlords.find((l) => l.id === entry.lease.landlordId))}
+                    </span>
+                  )}
+                  <span className="text-[13px] text-mu">
+                    {entry.state === 'occupied'
+                      ? `${entry.tenantName} · ${cedi(entry.monthlyRent)} a month`
+                      : entry.state === 'vacant'
+                        ? `${plural(entry.vacantDays, 'day')} empty · ${cedi(entry.monthlyCost)} a month to hold`
+                        : 'Not lettable right now'}
+                  </span>
+                </Link>
+              );
+            })}
           </div>
         )}
       </Card>

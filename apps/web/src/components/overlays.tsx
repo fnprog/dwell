@@ -354,9 +354,16 @@ function ExpenseSheet({ onDone }: { onDone: (message: string) => void }) {
   if (!data) return <p className="text-mu">Loading…</p>;
 
   const whereValue = unitId ? `room:${unitId}` : siteId ? `site:${siteId}` : '';
+  const multiLeaseSites = new Set(
+    (data.siteInfos ?? []).filter((info) => info.activeLeases.length > 1).map((info) => info.site.id),
+  );
+  const roomTag = (room: (typeof data.rooms)[number]) => {
+    if (!room.lease || !multiLeaseSites.has(room.site.id)) return '';
+    return ` · ${leaseLabel(room.lease, data.landlords.find((l) => l.id === room.lease.landlordId))}`;
+  };
   const whereLabels: Record<string, string> = {};
   for (const site of data.sites) whereLabels[`site:${site.id}`] = `${site.name} · shared`;
-  for (const room of data.rooms) whereLabels[`room:${room.unit.id}`] = `${room.unit.name} · ${room.site.name}`;
+  for (const room of data.rooms) whereLabels[`room:${room.unit.id}`] = `${room.unit.name} · ${room.site.name}${roomTag(room)}`;
 
   return (
     <form className="flex flex-1 flex-col gap-4" onSubmit={submit}>
@@ -423,7 +430,7 @@ function ExpenseSheet({ onDone }: { onDone: (message: string) => void }) {
                   .filter((room) => room.site.id === site.id)
                   .map((room) => (
                     <SelectItem key={room.unit.id} value={`room:${room.unit.id}`}>
-                      {room.unit.name}
+                      {room.unit.name}{roomTag(room)}
                     </SelectItem>
                   ))}
               </SelectGroup>

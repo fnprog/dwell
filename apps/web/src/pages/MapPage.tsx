@@ -6,7 +6,7 @@ import { buttonVariants } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { PageHeader } from '../components/ui';
 import { OsmMap } from '../components/MapArt';
-import { cedi, fmtDate, plural } from '../data/format';
+import { cedi, fmtDate, leaseLabel, plural } from '../data/format';
 import { useDwellData } from '../data/derive';
 
 export function MapPage() {
@@ -16,6 +16,15 @@ export function MapPage() {
   if (!data) return <p className="p-4 text-sm text-mu">Loading…</p>;
   const located = data.siteInfos.filter((site) => site.site.lat != null && site.site.lng != null);
   const chosen = data.siteInfos.find((site) => site.site.id === selected) ?? data.siteInfos[0];
+  const chosenLeases = chosen
+    ? chosen.activeLeases.length > 0
+      ? chosen.activeLeases
+      : chosen.lease
+        ? [chosen.lease]
+        : []
+    : [];
+  const chosenNext = [...chosenLeases].sort((a, b) => a.endDate.localeCompare(b.endDate))[0];
+  const chosenLandlord = chosenLeases[0] ? data.landlords.find((l) => l.id === chosenLeases[0]!.landlordId) : undefined;
 
   return (
     <div className="flex flex-col gap-11 font-sans text-tx max-[900px]:gap-[26px]">
@@ -69,6 +78,13 @@ export function MapPage() {
                 <span className="font-display text-[32px] leading-[1.05] font-extrabold">{chosen.site.name}</span>
                 <span className="text-bmu">{chosen.site.address ?? 'No address yet'}</span>
                 <span className="text-[13px] text-bmu">
+                  {chosenLeases.length === 0
+                    ? 'No lease'
+                    : chosenLeases.length === 1 && chosenNext
+                      ? `${leaseLabel(chosenLeases[0]!, chosenLandlord)} · ends ${fmtDate(chosenNext.endDate)}`
+                      : `${chosenLeases.length} leases · nearest ends ${chosenNext ? fmtDate(chosenNext.endDate) : '—'}`}
+                </span>
+                <span className="text-[13px] text-bmu">
                   {chosen.site.lat != null && chosen.site.lng != null
                     ? `${chosen.site.lat.toFixed(6)}, ${chosen.site.lng.toFixed(6)}`
                     : 'No pin yet'}
@@ -91,6 +107,8 @@ export function MapPage() {
               <Card className="p-3">
                 {data.siteInfos.map((site) => {
                   const active = site.site.id === chosen.site.id;
+                  const shownLeases = site.activeLeases.length > 0 ? site.activeLeases : site.lease ? [site.lease] : [];
+                  const nextLease = [...shownLeases].sort((a, b) => a.endDate.localeCompare(b.endDate))[0];
                   return (
                     <button
                       type="button"
@@ -113,10 +131,10 @@ export function MapPage() {
                         <b>{site.site.name}</b>
                         <span className="text-[13px] text-mu">
                           {site.occupied}/{site.total} let · {site.site.lat != null && site.site.lng != null ? 'pinned' : 'no pin'} ·{' '}
-                          {site.activeLeases.length > 1
-                            ? `${site.activeLeases.length} leases`
-                            : site.lease
-                              ? `ends ${fmtDate(site.lease.endDate)}`
+                          {shownLeases.length > 1
+                            ? `${shownLeases.length} leases · nearest ${nextLease ? fmtDate(nextLease.endDate) : '—'}`
+                            : nextLease
+                              ? `ends ${fmtDate(nextLease.endDate)}`
                               : 'no lease'}
                         </span>
                       </span>

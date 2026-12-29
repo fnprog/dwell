@@ -141,5 +141,37 @@ describe('Phase 1 flow, as a person would do it on their phone', () => {
     // 2 landlord payments, and the tenant's single 12-month payment, which stays because it had started.
     expect(entries.filter((e) => e.kind === 'landlord_rent')).toHaveLength(2);
     expect(entries.filter((e) => e.kind === 'tenant_rent' && !e.deletedAt)).toHaveLength(1);
+
+    // --- a second lease for the same landlord must be named, then stays visible everywhere ---
+    await user.click(screen.getByRole('link', { name: 'Portfolio' }));
+    await user.click(await screen.findByRole('link', { name: /Spintex house/ }));
+    await user.click(await screen.findByRole('button', { name: 'Add lease' }));
+    await user.click(await screen.findByLabelText('Landlord'));
+    await user.click(await screen.findByRole('option', { name: 'Mrs Owusu' }));
+    const nameInput = screen.getByLabelText(/Lease name/) as HTMLInputElement;
+    expect(nameInput).toBeRequired();
+    expect(screen.getByText(/already has a lease on this site/)).toBeInTheDocument();
+    await user.type(nameInput, 'Annex');
+    await user.type(screen.getByLabelText(/Rent you pay each period/), '6000');
+    await user.click(screen.getByRole('button', { name: '6 mo' }));
+    setDate(/Lease starts/, leaseStart);
+    await user.click(screen.getByRole('button', { name: 'Add lease' }));
+
+    await screen.findByRole('heading', { name: 'Annex · Mrs Owusu' });
+    await user.click(screen.getByRole('link', { name: 'Open site' }));
+    await screen.findByRole('heading', { name: 'Leases' });
+    expect(screen.getByText('2 active')).toBeInTheDocument();
+    expect(screen.getAllByText('Ground floor · Mrs Owusu').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText('Annex · Mrs Owusu').length).toBeGreaterThanOrEqual(1);
+
+    await user.click(screen.getByRole('link', { name: 'People' }));
+    await user.click(await screen.findByRole('button', { name: 'Landlords' }));
+    expect(await screen.findByText('2 leases')).toBeInTheDocument();
+    expect(screen.getByText(/Nearest ends/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Ground floor · Mrs Owusu' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Annex · Mrs Owusu' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Synced|Syncing|waiting/ }));
+    await waitFor(async () => expect(await server.handle.db.select().from(leases)).toHaveLength(2), { timeout: 8000 });
   });
 });

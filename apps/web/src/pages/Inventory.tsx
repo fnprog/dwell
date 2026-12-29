@@ -10,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { cn } from '@/lib/utils';
 import { actions } from '../sync';
 import { useDwellData } from '../data/derive';
-import { cedi, fmtDate, parseMoneyField, plural, toMoneyField } from '../data/format';
+import { cedi, fmtDate, leaseLabel, parseMoneyField, plural, toMoneyField } from '../data/format';
 import { fileUrl, sheetPhoto, uploadPhoto } from '../data/files';
 import { buildInventoryPdf } from '../data/inventoryPdf';
 import type { Item } from '../data/types';
@@ -48,6 +48,13 @@ export function InventoryPage() {
   const [exporting, setExporting] = useState(false);
 
   if (!data) return <p className="p-4 text-sm text-mu">Loading…</p>;
+  const multiLeaseSites = new Set(
+    (data.siteInfos ?? []).filter((info) => info.activeLeases.length > 1).map((info) => info.site.id),
+  );
+  const roomTag = (room: (typeof data.rooms)[number]) => {
+    if (!room.lease || !multiLeaseSites.has(room.site.id)) return '';
+    return ` · ${leaseLabel(room.lease, data.landlords.find((l) => l.id === room.lease.landlordId))}`;
+  };
   const needle = query.trim().toLowerCase();
   const items = data.items
     .filter((item) => (!roomId || item.unitId === roomId) && (!needle || item.name.toLowerCase().includes(needle)))
@@ -56,9 +63,9 @@ export function InventoryPage() {
   const needRepair = data.items.filter((item) => item.condition === 'needs_repair' || item.condition === 'broken').length;
   const roomOptions = [
     { label: 'All rooms', value: 'all' },
-    ...data.rooms.map((room) => ({ label: `${room.unit.name} · ${room.site.name}`, value: room.unit.id })),
+    ...data.rooms.map((room) => ({ label: `${room.unit.name} · ${room.site.name}${roomTag(room)}`, value: room.unit.id })),
   ];
-  const formRooms = data.rooms.map((room) => ({ id: room.unit.id, name: `${room.site.name} · ${room.unit.name}` }));
+  const formRooms = data.rooms.map((room) => ({ id: room.unit.id, name: `${room.site.name} · ${room.unit.name}${roomTag(room)}` }));
 
   async function downloadSheet() {
     if (!data) return;
@@ -74,7 +81,7 @@ export function InventoryPage() {
             return {
               name: item.name,
               serialNumber: item.serialNumber,
-              room: room ? `${room.unit.name} - ${room.site.name}` : null,
+              room: room ? `${room.unit.name} - ${room.site.name}${roomTag(room)}` : null,
               category: item.category,
               photo,
             };
@@ -236,7 +243,7 @@ export function InventoryPage() {
                 </div>
                 <h3 className="mt-2.5 font-display text-[26px] font-extrabold tracking-[-0.025em]">{item.name}</h3>
                 <span className="text-[13px] text-mu">
-                  {room ? `${room.unit.name} · ${room.site.name}` : 'Room not found'}
+                  {room ? `${room.unit.name} · ${room.site.name}${roomTag(room)}` : 'Room not found'}
                 </span>
                 {item.serialNumber && <span className="text-[13px] text-mu">Serial: {item.serialNumber}</span>}
                 <div className="mt-auto flex items-center justify-between gap-3.5 pt-3.5">

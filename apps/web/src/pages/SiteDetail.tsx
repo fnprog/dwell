@@ -10,8 +10,8 @@ import { BackLink, Empty, FormError, PageHeader, confirmDelete, useAction } from
 import { UnitForm } from '../components/UnitForm';
 import { OsmMap } from '../components/MapArt';
 import { useSites } from '../data/hooks';
-import { cedi, fmtDate, leaseLabel, monthly, plural, relativeDays } from '../data/format';
-import { useDwellData } from '../data/derive';
+import { cedi, fmtDate, leaseLabel, monthly, periodLabel, plural, relativeDays } from '../data/format';
+import { useDwellData, type RoomInfo } from '../data/derive';
 import { actions } from '../sync';
 import type { Landlord, Lease } from '../data/types';
 import { SITE_TYPES, SiteDialog } from './Sites';
@@ -30,7 +30,7 @@ export function SiteDetail() {
   const sites = useSites();
   const [editing, setEditing] = useState(false);
   const [addingLease, setAddingLease] = useState(false);
-  const [addingRoom, setAddingRoom] = useState(false);
+  const [addingRoom, setAddingRoom] = useState<{ leaseId?: string } | null>(null);
   const { error, run } = useAction();
 
   if (!data || !sites) return <p className="p-4 text-sm text-mu">Loading…</p>;
@@ -50,6 +50,8 @@ export function SiteDetail() {
   const historyLeases = info.leases.filter((item) => !displayLeases.some((shown) => shown.id === item.id));
   const primaryLease = displayLeases[0] ?? null;
   const landlord = primaryLease ? data.landlords.find((l) => l.id === primaryLease.landlordId) : undefined;
+  const multipleLeases = displayLeases.length > 1;
+  const nextLease = [...displayLeases].sort((a, b) => a.endDate.localeCompare(b.endDate))[0];
   const full = info.vacant === 0 && info.total > 0;
 
   return (
@@ -82,12 +84,13 @@ export function SiteDetail() {
           leases={displayLeases}
           landlords={data.landlords}
           siteName={site.name}
-          onClose={() => setAddingRoom(false)}
+          initialLeaseId={addingRoom.leaseId}
+          onClose={() => setAddingRoom(null)}
         />
       )}
       {site.notes && !editing && <p className="text-mu">{site.notes}</p>}
 
-      <section className={SITE_GRID}>
+      <section className={multipleLeases ? 'grid grid-cols-1 gap-6' : SITE_GRID}>
         <Card className="flex flex-col gap-[18px] px-8 py-[30px]">
           <div className="flex items-center justify-between gap-3.5">
             <span className="text-xs font-semibold tracking-[0.01em] text-mu">Net each month</span>
@@ -123,13 +126,13 @@ export function SiteDetail() {
           </div>
         </Card>
 
-        {displayLeases.length === 0 ? (
+        {!multipleLeases && (displayLeases.length === 0 ? (
           <div className="flex flex-col gap-2 rounded-[28px] bg-bone p-6 text-bink max-[640px]:rounded-[26px] max-[640px]:p-5">
             <span className="text-xs font-semibold tracking-[0.01em] text-bmu">No lease yet</span>
             <span className="font-display text-[28px] font-extrabold">Add your landlord agreement</span>
             <p className="text-bmu">Add the lease you hold for this site, then add its rooms.</p>
           </div>
-        ) : displayLeases.length === 1 && primaryLease ? (
+        ) : primaryLease && (
           <Link
             to="/leases/$leaseId"
             params={{ leaseId: primaryLease.id }}
@@ -150,47 +153,67 @@ export function SiteDetail() {
             </span>
             <span className="text-[13px] text-bmu">Ends {fmtDate(primaryLease.endDate)}</span>
           </Link>
-        ) : (
-          <div className="flex flex-col gap-3 rounded-[28px] bg-bone p-6 text-bink max-[640px]:rounded-[26px] max-[640px]:p-5">
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-xs font-semibold tracking-[0.01em] text-bmu">Your leases</span>
-              <Badge tone="ok">{displayLeases.length} active</Badge>
-            </div>
-            <div className="flex flex-col gap-2">
-              {displayLeases.map((item) => {
-                const leaseLandlord = data.landlords.find((l) => l.id === item.landlordId);
-                const leaseRooms = info.rooms.filter((room) => room.lease.id === item.id);
-                return (
+        ))}
+      </section>
+
+      {multipleLeases && (
+        <section>
+          <div className={SECTION_HEAD}>
+            <h2 className={SECTION_TITLE}>Leases</h2>
+            <Badge tone="ok">{displayLeases.length} active</Badge>
+          </div>
+          <div className="flex flex-col gap-2.5">
+            {displayLeases.map((item) => {
+              const leaseLandlord = data.landlords.find((l) => l.id === item.landlordId);
+              const leaseRooms = info.rooms.filter((room) => room.lease.id === item.id);
+              const letCount = leaseRooms.filter((room) => room.state === 'occupied').length;
+              const net = leaseRooms.reduce((sum, room) => sum + room.monthlyRent, 0) - monthly(item.rentAmount, item.periodMonths);
+              return (
+                <article
+                  key={item.id}
+                  className="flex flex-col gap-4 rounded-[24px] border border-ln bg-s1 p-5 min-[701px]:flex-row min-[701px]:items-center"
+                >
                   <Link
-                    key={item.id}
                     to="/leases/$leaseId"
                     params={{ leaseId: item.id }}
-                    className="flex items-center justify-between gap-3 rounded-2xl border border-[#d9d2c0] bg-white/45 p-3 transition-colors hover:bg-white/70"
+                    className="flex min-w-0 flex-1 flex-col gap-1.5"
                     aria-label={leaseLabel(item, leaseLandlord)}
                   >
-                    <span className="flex min-w-0 flex-col gap-0.5">
-                      <b className="truncate">{leaseLabel(item, leaseLandlord)}</b>
-                      <span className="text-[13px] text-bmu">
-                        {cedi(item.rentAmount)} every {item.periodMonths} months
-                      </span>
-                      <span className="text-xs text-bmu">
-                        {plural(leaseRooms.length, 'room')} · ends {fmtDate(item.endDate)}
-                      </span>
+                    <span className="flex items-center gap-2.5">
+                      <b className="truncate font-display text-[24px] leading-tight font-extrabold">{leaseLabel(item, leaseLandlord)}</b>
+                      <ArrowRight className="size-[18px] shrink-0 text-mu" strokeWidth={1.8} />
                     </span>
-                    <ArrowRight className="size-[18px] shrink-0 text-bmu" strokeWidth={1.8} />
+                    <span className="text-[13px] text-mu">
+                      {cedi(item.rentAmount)} every {periodLabel(item.periodMonths)} · {letCount} of {leaseRooms.length} rooms let
+                    </span>
+                    <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-mu">
+                      <span>Ends {fmtDate(item.endDate)} · {relativeDays(item.endDate, data.today)}</span>
+                      <b style={{ color: net >= 0 ? 'var(--mint)' : 'var(--coral)' }}>
+                        {net >= 0 ? '+' : '−'}{cedi(Math.abs(net))} net/mo
+                      </b>
+                    </span>
                   </Link>
-                );
-              })}
-            </div>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="self-start min-[701px]:self-center"
+                    aria-label={`Add room to ${leaseLabel(item, leaseLandlord)}`}
+                    onClick={() => setAddingRoom({ leaseId: item.id })}
+                  >
+                    <Plus className="size-[15px]" strokeWidth={2} /> Add room
+                  </Button>
+                </article>
+              );
+            })}
           </div>
-        )}
-      </section>
+        </section>
+      )}
 
       <section>
         <div className={SECTION_HEAD}>
           <h2 className={SECTION_TITLE}>Rooms</h2>
           {displayLeases.length > 0 && (
-            <Button size="sm" aria-label="Add room" onClick={() => setAddingRoom(true)}>
+            <Button size="sm" aria-label="Add room" onClick={() => setAddingRoom({})}>
               <Plus className="size-[15px]" strokeWidth={2} /> Add room
             </Button>
           )}
@@ -203,66 +226,39 @@ export function SiteDetail() {
             <b className="font-display text-[24px] text-tx">No rooms yet</b>
             <span>Open the lease and add the rooms you sublet. A whole house can be one room.</span>
             {displayLeases.length > 0 && (
-              <Button variant="gold" aria-label="Add room" onClick={() => setAddingRoom(true)}>
+              <Button variant="gold" aria-label="Add room" onClick={() => setAddingRoom({})}>
                 Add the first room
               </Button>
             )}
           </div>
-        ) : (
-          <div className={ROOM_GRID}>
-            {info.rooms.map((room) => {
-              const roomLandlord = data.landlords.find((l) => l.id === room.lease.landlordId);
+        ) : multipleLeases ? (
+          <div className="flex flex-col gap-8">
+            {displayLeases.map((item) => {
+              const leaseRooms = info.rooms.filter((room) => room.lease.id === item.id);
+              if (leaseRooms.length === 0) return null;
+              const leaseLandlord = data.landlords.find((l) => l.id === item.landlordId);
               return (
-              <Link
-                to="/units/$unitId"
-                params={{ unitId: room.unit.id }}
-                key={room.unit.id}
-                className={cn(
-                  'flex min-h-[188px] flex-col gap-2.5 rounded-[24px] border border-ln p-[22px] transition-[transform,border-color] duration-250 ease-[var(--ease)] hover:-translate-y-[3px] hover:border-[#4b473d]',
-                  room.state === 'occupied'
-                    ? 'bg-[linear-gradient(150deg,#1d1b16,#171612)]'
-                    : 'bg-s1',
-                )}
-              >
-                <span className="flex items-center justify-between gap-3.5">
-                  <span className="font-display text-[28px] leading-none font-extrabold">{room.unit.name}</span>
-                  <Badge tone={room.state === 'occupied' ? 'ok' : room.state === 'vacant' ? 'warn' : 'default'}>
-                    {room.state === 'occupied' ? 'Let' : room.state === 'vacant' ? 'Empty' : room.state === 'off_market' ? 'Off' : 'Soon'}
-                  </Badge>
-                </span>
-                <span className="text-[13px] text-mu">
-                  {room.state === 'occupied' ? room.tenantName : room.state === 'vacant' ? `${plural(room.vacantDays, 'day')} empty` : 'Not lettable'}
-                </span>
-                <span className="text-xs text-mu">
-                  Lease · {leaseLabel(room.lease, roomLandlord)} · ends {fmtDate(room.lease.endDate)}
-                </span>
-                <span className="mt-auto flex flex-wrap gap-4">
-                  <span className="flex flex-col gap-px">
-                    <span className="text-mu">Rent</span>
-                    <b className="text-base font-bold tabular-nums">{cedi(room.monthlyRent)}</b>
-                  </span>
-                  <span className="flex flex-col gap-px">
-                    <span className="text-mu">Cost</span>
-                    <b className="text-base font-bold tabular-nums">{cedi(room.monthlyCost)}</b>
-                  </span>
-                  <span className="flex flex-col gap-px">
-                    <span className="text-mu">Net</span>
-                    <b
-                      className="text-base font-bold tabular-nums"
-                      style={{ color: room.net >= 0 ? 'var(--mint)' : 'var(--coral)' }}
-                    >
-                      {room.net >= 0 ? '+' : ''}{cedi(room.net)}
-                    </b>
-                  </span>
-                </span>
-                {room.current?.endDate && (
-                  <span className="border-t border-ln pt-2.5 text-xs text-mu">
-                    {fmtDate(room.current.endDate)} · {relativeDays(room.current.endDate, data.today)}
-                  </span>
-                )}
-              </Link>
+                <div key={item.id}>
+                  <div className="mb-3 flex flex-col gap-0.5">
+                    <h3 className="font-display text-[21px] font-bold">{leaseLabel(item, leaseLandlord)}</h3>
+                    <span className="text-xs text-mu">
+                      {plural(leaseRooms.length, 'room')} · {cedi(item.rentAmount)} every {periodLabel(item.periodMonths)}
+                    </span>
+                  </div>
+                  <div className={ROOM_GRID}>
+                    {leaseRooms.map((room) => (
+                      <RoomCard key={room.unit.id} room={room} landlords={data.landlords} today={data.today} showLease={false} />
+                    ))}
+                  </div>
+                </div>
               );
             })}
+          </div>
+        ) : (
+          <div className={ROOM_GRID}>
+            {info.rooms.map((room) => (
+              <RoomCard key={room.unit.id} room={room} landlords={data.landlords} today={data.today} showLease />
+            ))}
           </div>
         )}
       </section>
@@ -312,7 +308,7 @@ export function SiteDetail() {
                 ? 'No lease'
                 : displayLeases.length === 1 && primaryLease
                   ? `Ends ${fmtDate(primaryLease.endDate)}`
-                  : `${displayLeases.length} active`}
+                  : `${displayLeases.length} active · nearest ${nextLease ? fmtDate(nextLease.endDate) : '—'}`}
             </b>
           </div>
           <div className="flex items-center justify-between gap-3"><span className="text-mu">Rooms</span><b>{info.total}</b></div>
@@ -348,14 +344,18 @@ function AddRoomDialog({
   leases,
   landlords,
   siteName,
+  initialLeaseId,
   onClose,
 }: {
   leases: Lease[];
   landlords: Landlord[];
   siteName: string;
+  initialLeaseId?: string;
   onClose: () => void;
 }) {
-  const [leaseId, setLeaseId] = useState(leases[0]?.id ?? '');
+  const [leaseId, setLeaseId] = useState(
+    initialLeaseId && leases.some((lease) => lease.id === initialLeaseId) ? initialLeaseId : (leases[0]?.id ?? ''),
+  );
   return (
     <Dialog
       open
@@ -407,5 +407,71 @@ function AddRoomDialog({
         <UnitForm key={leaseId} leaseId={leaseId} embedded onDone={onClose} />
       </DialogContent>
     </Dialog>
+  );
+}
+
+
+function RoomCard({
+  room,
+  landlords,
+  today,
+  showLease,
+}: {
+  room: RoomInfo;
+  landlords: Landlord[];
+  today: string;
+  showLease: boolean;
+}) {
+  const roomLandlord = landlords.find((l) => l.id === room.lease.landlordId);
+  return (
+    <Link
+      to="/units/$unitId"
+      params={{ unitId: room.unit.id }}
+      className={cn(
+        'flex min-h-[188px] flex-col gap-2.5 rounded-[24px] border border-ln p-[22px] transition-[transform,border-color] duration-250 ease-[var(--ease)] hover:-translate-y-[3px] hover:border-[#4b473d]',
+        room.state === 'occupied'
+          ? 'bg-[linear-gradient(150deg,#1d1b16,#171612)]'
+          : 'bg-s1',
+      )}
+    >
+      <span className="flex items-center justify-between gap-3.5">
+        <span className="font-display text-[28px] leading-none font-extrabold">{room.unit.name}</span>
+        <Badge tone={room.state === 'occupied' ? 'ok' : room.state === 'vacant' ? 'warn' : 'default'}>
+          {room.state === 'occupied' ? 'Let' : room.state === 'vacant' ? 'Empty' : room.state === 'off_market' ? 'Off' : 'Soon'}
+        </Badge>
+      </span>
+      <span className="text-[13px] text-mu">
+        {room.state === 'occupied' ? room.tenantName : room.state === 'vacant' ? `${plural(room.vacantDays, 'day')} empty` : 'Not lettable'}
+      </span>
+      {showLease && (
+        <span className="text-xs text-mu">
+          Lease · {leaseLabel(room.lease, roomLandlord)} · ends {fmtDate(room.lease.endDate)}
+        </span>
+      )}
+      <span className="mt-auto flex flex-wrap gap-4">
+        <span className="flex flex-col gap-px">
+          <span className="text-mu">Rent</span>
+          <b className="text-base font-bold tabular-nums">{cedi(room.monthlyRent)}</b>
+        </span>
+        <span className="flex flex-col gap-px">
+          <span className="text-mu">Cost</span>
+          <b className="text-base font-bold tabular-nums">{cedi(room.monthlyCost)}</b>
+        </span>
+        <span className="flex flex-col gap-px">
+          <span className="text-mu">Net</span>
+          <b
+            className="text-base font-bold tabular-nums"
+            style={{ color: room.net >= 0 ? 'var(--mint)' : 'var(--coral)' }}
+          >
+            {room.net >= 0 ? '+' : ''}{cedi(room.net)}
+          </b>
+        </span>
+      </span>
+      {room.current?.endDate && (
+        <span className="border-t border-ln pt-2.5 text-xs text-mu">
+          {fmtDate(room.current.endDate)} · {relativeDays(room.current.endDate, today)}
+        </span>
+      )}
+    </Link>
   );
 }
