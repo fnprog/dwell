@@ -277,7 +277,7 @@ export function Dashboard() {
 
       <section className={cn(DASH_SPLIT, 'grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]')}>
         <Card className="flex flex-col gap-[18px] px-8 py-[30px] max-[900px]:p-[22px]">
-          <div className={SECTION_HEAD}>
+          <div className={cn(SECTION_HEAD, 'max-[900px]:flex-col max-[900px]:items-stretch max-[900px]:gap-2.5')}>
             <h2 className={SECTION_TITLE}>Rent against cost</h2>
             <div className="flex items-center gap-2">
               <Button className="min-h-10 rounded-full border-[#4b473d] bg-s3 px-4 text-[13px] font-semibold text-tx">Per month</Button>
@@ -340,7 +340,7 @@ export function Dashboard() {
                 );
               })}
             </div>
-            <p className="text-[13px] text-mu">Green is rent in. Red is what the room still costs. Grey months have no tenant booked yet.</p>
+            <p className="mt-5 text-[13px] text-mu">Green is rent in. Red is what the room still costs. Grey months have no tenant booked yet.</p>
           </div>
         </Card>
 
@@ -367,10 +367,10 @@ export function Dashboard() {
           selectedId={selectedSite}
           onSelect={setSelectedSite}
         />
-        <div className="pointer-events-none absolute bottom-4 left-4 z-[1000] flex max-w-[calc(100%-32px)] items-center gap-3 rounded-[22px] border border-ln bg-[rgba(14,13,11,0.82)] px-4 py-3 text-tx backdrop-blur-sm">
+        <div className="pointer-events-none absolute bottom-4 left-4 z-10 flex max-w-[calc(100%-32px)] items-center gap-3 rounded-[22px] border border-ln bg-[rgba(14,13,11,0.82)] px-4 py-3 text-tx backdrop-blur-sm max-[900px]:right-2.5 max-[900px]:bottom-2.5 max-[900px]:left-2.5 max-[900px]:max-w-none max-[900px]:justify-between max-[900px]:gap-2 max-[900px]:rounded-full max-[900px]:px-3.5 max-[900px]:py-1.5">
           <div className="flex min-w-0 flex-col gap-0.5">
-            <span className="font-display text-xl font-bold">Where your rooms are</span>
-            <span className="truncate text-xs text-mu">
+            <span className="font-display text-xl font-bold max-[900px]:text-[15px]">Where your rooms are</span>
+            <span className="truncate text-xs text-mu max-[900px]:hidden">
               {located === 0
                 ? 'No pins yet. Add an address and find its pin.'
                 : `${plural(data.sites.length, 'site')} across your patch.`}
@@ -378,7 +378,7 @@ export function Dashboard() {
           </div>
           <Link
             to="/map"
-            className={buttonVariants({ variant: 'gold', size: 'sm', className: 'pointer-events-auto shrink-0' })}
+            className={buttonVariants({ variant: 'gold', size: 'sm', className: 'pointer-events-auto shrink-0 max-[900px]:min-h-8 max-[900px]:px-3 max-[900px]:text-xs' })}
           >
             Open map
           </Link>

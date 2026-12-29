@@ -49,7 +49,7 @@ export function MapPage() {
           <span>Edit a site, add its address, and use “Find pin from address”.</span>
         </div>
       )}
-      <div className="pointer-events-none absolute bottom-[18px] left-[18px] z-[1000] flex gap-3.5 rounded-full border border-ln bg-[rgba(14,13,11,0.82)] px-4 py-2.5 text-xs font-semibold text-mu max-[900px]:bottom-[100px]">
+      <div className="pointer-events-none absolute bottom-[18px] left-[18px] z-10 flex gap-3.5 rounded-full border border-ln bg-[rgba(14,13,11,0.82)] px-4 py-2.5 text-xs font-semibold text-mu max-[900px]:bottom-[100px]">
         <span className="flex items-center gap-[7px]">
           <span className="size-2 rounded-full bg-mint" /> Full
         </span>
@@ -59,7 +59,7 @@ export function MapPage() {
       </div>
 
       {chosen && (
-        <aside className="absolute top-4 right-4 z-[1000] flex w-[min(340px,calc(100vw-32px))] flex-col gap-2 rounded-[28px] bg-bone p-[26px] text-bink shadow-[0_24px_60px_rgba(0,0,0,0.45)] max-[900px]:right-4 max-[900px]:left-4 max-[900px]:w-auto">
+        <aside className="absolute top-4 right-4 z-10 flex w-[min(340px,calc(100vw-32px))] flex-col gap-2 rounded-[28px] bg-bone p-[26px] text-bink shadow-[0_24px_60px_rgba(0,0,0,0.45)] max-[900px]:right-4 max-[900px]:left-4 max-[900px]:w-auto">
           <button
             type="button"
             aria-label="Close selected site"

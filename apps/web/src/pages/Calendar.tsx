@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { Bell, CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
+import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -54,11 +55,16 @@ export function CalendarPage() {
                 { value: 'month', label: 'Month' },
                 { value: 'agenda', label: 'Agenda' },
               ]}
-              className="max-[900px]:basis-full max-[900px]:justify-center max-[900px]:[&>button]:flex-1"
+              className="max-[900px]:justify-center max-[900px]:[&>button]:flex-1"
             />
-            <Link to="/reminders" className={buttonVariants({ variant: 'gold' })}>
+            <Link
+              to="/reminders"
+              aria-label="Reminders"
+              style={{ flex: '0 0 auto' }}
+              className={cn(buttonVariants({ variant: 'gold' }), 'max-[900px]:size-11 max-[900px]:px-0')}
+            >
               <Bell className="size-[17px]" strokeWidth={1.8} />
-              Reminders
+              <span className="max-[900px]:hidden">Reminders</span>
             </Link>
           </>
         }
@@ -66,11 +72,11 @@ export function CalendarPage() {
 
       <section className="grid grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)] items-start gap-6 max-[900px]:grid-cols-1">
         <Card className="p-7 max-[900px]:p-4">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-2 max-[900px]:w-full">
               <button
                 type="button"
-                className="flex size-12 cursor-pointer items-center justify-center rounded-full border border-ln bg-s1 text-tx transition-[transform,background-color] hover:bg-s2 active:scale-90"
+                className="flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-full border border-ln bg-s1 text-tx transition-[transform,background-color] hover:bg-s2 active:scale-90 max-[900px]:size-10"
                 aria-label="Previous month"
                 onClick={() => setCursor(addMonths(cursorDate, -1))}
               >
@@ -78,17 +84,17 @@ export function CalendarPage() {
               </button>
               <button
                 type="button"
-                className="flex size-12 cursor-pointer items-center justify-center rounded-full border border-ln bg-s1 text-tx transition-[transform,background-color] hover:bg-s2 active:scale-90"
+                className="flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-full border border-ln bg-s1 text-tx transition-[transform,background-color] hover:bg-s2 active:scale-90 max-[900px]:size-10"
                 aria-label="Next month"
                 onClick={() => setCursor(addMonths(cursorDate, 1))}
               >
                 <ChevronRight className="size-[18px]" strokeWidth={1.8} />
               </button>
-              <h2 className="ml-2 font-display text-[28px] font-extrabold">{fmtMonthYear(cursorDate)}</h2>
+              <h2 className="ml-2 min-w-0 truncate font-display text-[28px] font-extrabold max-[900px]:ml-1 max-[900px]:text-[22px]">{fmtMonthYear(cursorDate)}</h2>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 max-[900px]:w-full max-[900px]:justify-between">
               <Button
-                className="min-h-10 px-4 text-[13px] font-semibold text-mu hover:text-tx"
+                className="min-h-10 px-4 text-[13px] font-semibold text-mu hover:text-tx max-[900px]:min-h-9 max-[900px]:px-3 max-[900px]:text-xs"
                 onClick={() => {
                   setCursor(data.today);
                   setSelected(data.today);

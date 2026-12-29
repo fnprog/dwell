@@ -183,11 +183,6 @@ function AddMenu({ onPick }: { onPick: (kind: AddKind) => void }) {
           );
         })}
       </div>
-      <div className={ACTIONS}>
-        <Button variant="outline" className={cn(ACTION_BTN, 'min-[901px]:mr-auto')} onClick={() => onPick(null)}>
-          Cancel
-        </Button>
-      </div>
     </>
   );
 }

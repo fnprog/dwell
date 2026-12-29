@@ -34,11 +34,13 @@ function escapeHtml(value: string) {
 function pinHtml(site: SiteInfo, selected: boolean) {
   const tone = site.vacant > 0 ? 'gold' : 'mint';
   return `
-    <span class="dwell-pin-pill ${selected ? 'selected' : ''}">
-      <span class="dwell-pin-dot ${tone}"></span>
-      <span class="dwell-pin-label">${escapeHtml(site.site.name)}</span>
+    <span class="dwell-pin">
+      <span class="dwell-pin-pill ${selected ? 'selected' : ''}">
+        <span class="dwell-pin-dot ${tone}"></span>
+        <span class="dwell-pin-label">${escapeHtml(site.site.name)}</span>
+      </span>
+      <span class="dwell-pin-stem ${tone}"></span>
     </span>
-    <span class="dwell-pin-stem ${tone}"></span>
   `;
 }
 
@@ -69,7 +71,7 @@ export function OsmMap({
 
     const map = L.map(containerRef.current, {
       zoomControl: false,
-      attributionControl: true,
+      attributionControl: false,
       scrollWheelZoom: true,
       zoomAnimation: true,
     }).setView(ACCRA, 11);
@@ -108,8 +110,8 @@ export function OsmMap({
         icon: L.divIcon({
           className: 'dwell-leaflet-pin',
           html: pinHtml(site, site.site.id === selectedId),
-          iconSize: [180, 46],
-          iconAnchor: [90, 44],
+          iconSize: [200, 50],
+          iconAnchor: [100, 50],
         }),
         keyboard: true,
         title: site.site.name,
