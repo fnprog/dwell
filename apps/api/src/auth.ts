@@ -53,6 +53,50 @@ export async function issueToken(user: AuthUser, secret: string): Promise<string
   );
 }
 
+// Bundles from before uploads were proxied through the API upload straight to the
+// URL returned by /api/files/sign, with no room for an Authorization header. For
+// those, sign hands back a short-lived token scoped to one key + content type, and
+// the upload route accepts it in the query instead. Stranded old service workers
+// never reach the update prompt, so this keeps their uploads working until they do.
+const UPLOAD_TOKEN_TTL_SECONDS = 15 * 60;
+
+export interface UploadToken {
+  key: string;
+  contentType: string;
+  userId: string;
+}
+
+export async function issueUploadToken(key: string, contentType: string, userId: string, secret: string): Promise<string> {
+  const now = Math.floor(Date.now() / 1000);
+  return sign(
+    { sub: userId, purpose: 'upload', key, contentType, iat: now, exp: now + UPLOAD_TOKEN_TTL_SECONDS },
+    secret,
+    'HS256',
+  );
+}
+
+export async function verifyUploadToken(token: string, secret: string): Promise<UploadToken | null> {
+  try {
+    const payload = await verify(token, secret, 'HS256');
+    if (payload.purpose !== 'upload' || typeof payload.key !== 'string' || typeof payload.contentType !== 'string') return null;
+    return { key: payload.key, contentType: payload.contentType, userId: String(payload.sub) };
+  } catch {
+    return null;
+  }
+}
+
+/** Bearer auth as usual, or a scoped upload token in ?token= for legacy bundles. */
+export function requireAuthOrUploadToken(secret: string): MiddlewareHandler<{ Variables: AuthVariables }> {
+  const bearer = requireAuth(secret);
+  return async (c, next) => {
+    if (c.req.header('authorization')) return bearer(c, next);
+    const upload = await verifyUploadToken(c.req.query('token') ?? '', secret);
+    if (!upload) return c.json({ error: 'unauthorized' }, 401);
+    c.set('user', { id: upload.userId, name: '', email: '', role: 'owner' });
+    await next();
+  };
+}
+
 export function requireAuth(secret: string): MiddlewareHandler<{ Variables: AuthVariables }> {
   return async (c, next) => {
     const header = c.req.header('authorization') ?? '';

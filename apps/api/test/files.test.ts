@@ -32,6 +32,10 @@ beforeAll(async () => {
       stored.push({ fileName, contentType, body });
       return { key: makeKey(fileName) };
     },
+    uploadWithKey: async (key, contentType, body) => {
+      stored.push({ fileName: key, contentType, body });
+      return { key };
+    },
     signDownload: (key) => files.signDownload(key),
     fetchObject: async () => ({ body: new TextEncoder().encode('file-bytes'), contentType: 'image/png' }),
   };
@@ -136,6 +140,43 @@ describe('proxied uploads', () => {
       body: new Uint8Array([1]),
     });
     expect(response.status).toBe(503);
+  });
+});
+
+describe('legacy signed uploads', () => {
+  it('hands back a proxy URL whose token stores under the promised key', async () => {
+    const signed = await post({ action: 'put', fileName: 'site photo.png', contentType: 'image/png' });
+    expect(signed.status).toBe(200);
+    const { key, url } = (await signed.json()) as { key: string; url: string };
+    expect(isValidKey(key)).toBe(true);
+    expect(url.startsWith('/api/files/upload?')).toBe(true);
+
+    stored = [];
+    const uploaded = await proxiedApp.request(url, {
+      method: 'PUT',
+      headers: { 'content-type': 'image/png' },
+      body: new TextEncoder().encode('png-bytes'),
+    });
+    expect(uploaded.status).toBe(200);
+    expect(((await uploaded.json()) as { key: string }).key).toBe(key);
+    expect(stored[0]?.fileName).toBe(key);
+  });
+
+  it('refuses a tampered upload token', async () => {
+    const signed = await post({ action: 'put', fileName: 'a.png', contentType: 'image/png' });
+    const { url } = (await signed.json()) as { url: string };
+    const tampered = url.replace(/token=.+$/, 'token=not-a-token');
+    const uploaded = await proxiedApp.request(tampered, {
+      method: 'PUT',
+      headers: { 'content-type': 'image/png' },
+      body: new Uint8Array([1]),
+    });
+    expect(uploaded.status).toBe(401);
+  });
+
+  it('refuses unknown actions and bad types on put', async () => {
+    expect((await post({ action: 'delete' })).status).toBe(400);
+    expect((await post({ action: 'put', fileName: 'run.exe', contentType: 'application/x-msdownload' })).status).toBe(400);
   });
 });
 

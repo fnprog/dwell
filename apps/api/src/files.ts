@@ -20,6 +20,8 @@ export const ALLOWED_CONTENT_TYPES = [
 export interface FileStorage {
   /** Stores the bytes server-side and returns the key to save on the item. */
   upload(fileName: string, contentType: string, body: Uint8Array): Promise<{ key: string }>;
+  /** As upload, but under a key the caller already handed out (legacy signed URLs). */
+  uploadWithKey(key: string, contentType: string, body: Uint8Array): Promise<{ key: string }>;
   /** Short-lived URL a browser can use directly as an image source. */
   signDownload(key: string): Promise<{ url: string; expiresIn: number }>;
   /** Reads the object back through the server, for callers that need the bytes. */
@@ -47,12 +49,14 @@ export function createFileStorage(r2: NonNullable<Env['r2']>): FileStorage {
     credentials: { accessKeyId: r2.accessKeyId, secretAccessKey: r2.secretAccessKey },
   });
 
+  const uploadWithKey: FileStorage['uploadWithKey'] = async (key, contentType, body) => {
+    await client.send(new PutObjectCommand({ Bucket: r2.bucket, Key: key, Body: body, ContentType: contentType }));
+    return { key };
+  };
+
   return {
-    async upload(fileName, contentType, body) {
-      const key = makeKey(fileName);
-      await client.send(new PutObjectCommand({ Bucket: r2.bucket, Key: key, Body: body, ContentType: contentType }));
-      return { key };
-    },
+    uploadWithKey,
+    upload: async (fileName, contentType, body) => uploadWithKey(makeKey(fileName), contentType, body),
     async signDownload(key) {
       const url = await getSignedUrl(client, new GetObjectCommand({ Bucket: r2.bucket, Key: key }), {
         expiresIn: DOWNLOAD_TTL_SECONDS,
