@@ -383,39 +383,37 @@ function AddRoomDialog({
           </div>
           <DialogClose aria-label="Close" />
         </div>
-        {leases.length > 1 && (
-          <div className="flex flex-col gap-2.5">
-            <span className="text-[13px] font-bold">Under which lease?</span>
-            <div role="radiogroup" aria-label="Under which lease?" className="flex max-h-[220px] flex-col gap-2 overflow-y-auto pr-0.5">
-              {leases.map((item) => {
-                const landlord = landlords.find((l) => l.id === item.landlordId);
-                const selected = leaseId === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={selected}
-                    onClick={() => setLeaseId(item.id)}
-                    className={cn(
-                      'flex w-full cursor-pointer items-start justify-between gap-3 rounded-2xl border px-4 py-3 text-left transition-colors',
-                      selected ? 'border-gold bg-s3 text-tx' : 'border-ln bg-s2 text-tx hover:bg-s3',
-                    )}
-                  >
-                    <span className="flex min-w-0 flex-col gap-0.5">
-                      <b className="truncate text-[15px]">{leaseLabel(item, landlord)}</b>
-                      <span className="text-[13px] text-mu">Ends {fmtDate(item.endDate)}</span>
-                    </span>
-                    <span className="shrink-0 text-right text-[13px] font-semibold whitespace-nowrap text-mu">
-                      {cedi(item.rentAmount)}
-                      <span className="block font-normal">{item.periodMonths} mo</span>
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+        <div className="flex flex-col gap-2.5">
+          <span className="text-[13px] font-bold">Under which lease?</span>
+          <div role="radiogroup" aria-label="Under which lease?" className="flex max-h-[220px] flex-col gap-2 overflow-y-auto pr-0.5">
+            {leases.map((item) => {
+              const landlord = landlords.find((l) => l.id === item.landlordId);
+              const selected = leaseId === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  onClick={() => setLeaseId(item.id)}
+                  className={cn(
+                    'flex w-full cursor-pointer items-start justify-between gap-3 rounded-2xl border px-4 py-3 text-left transition-colors',
+                    selected ? 'border-gold bg-s3 text-tx' : 'border-ln bg-s2 text-tx hover:bg-s3',
+                  )}
+                >
+                  <span className="flex min-w-0 flex-col gap-0.5">
+                    <b className="truncate text-[15px]">{leaseLabel(item, landlord)}</b>
+                    <span className="text-[13px] text-mu">Ends {fmtDate(item.endDate)}</span>
+                  </span>
+                  <span className="shrink-0 text-right text-[13px] font-semibold whitespace-nowrap text-mu">
+                    {cedi(item.rentAmount)}
+                    <span className="block font-normal">{item.periodMonths} mo</span>
+                  </span>
+                </button>
+              );
+            })}
           </div>
-        )}
+        </div>
         <UnitForm key={leaseId} leaseId={leaseId} embedded onDone={onClose} />
       </DialogContent>
     </Dialog>
