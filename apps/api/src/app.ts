@@ -5,7 +5,7 @@ import type { PushChange, PushResponse } from '@subrent/shared';
 import { LoginLimiter, login, requireAuth, type AuthVariables } from './auth';
 import type { Db } from './db';
 import type { Env } from './env';
-import { ALLOWED_CONTENT_TYPES, isValidKey, type FileSigner } from './files';
+import { ALLOWED_CONTENT_TYPES, MAX_UPLOAD_BYTES, isValidKey, type FileStorage } from './files';
 import { applyPush, pullChanges } from './sync';
 
 const MAX_PUSH_CHANGES = 200;
@@ -15,7 +15,7 @@ const MAX_PULL_LIMIT = 1000;
 export interface AppDeps {
   db: Db;
   env: Pick<Env, 'jwtSecret' | 'corsOrigin'>;
-  files: FileSigner | null;
+  files: FileStorage | null;
 }
 
 export function createApp({ db, env, files }: AppDeps) {
@@ -77,19 +77,48 @@ export function createApp({ db, env, files }: AppDeps) {
     return c.json(await pullChanges(db, since, limit));
   });
 
+  // Uploads go through the API rather than straight to R2: a browser PUT to R2 needs a
+  // bucket CORS policy for its preflight, and without one the upload dies with a 403
+  // before any bytes move. The API has the credentials either way.
+  app.put('/api/files/upload', auth, async (c) => {
+    if (!files) return c.json({ error: 'file storage is not configured' }, 503);
+    const fileName = c.req.query('fileName') ?? '';
+    const contentType = ((c.req.header('content-type') ?? '').split(';')[0] ?? '').trim().toLowerCase();
+    if (!fileName) return c.json({ error: 'fileName is required' }, 400);
+    if (!(ALLOWED_CONTENT_TYPES as readonly string[]).includes(contentType)) {
+      return c.json({ error: `contentType must be one of: ${ALLOWED_CONTENT_TYPES.join(', ')}` }, 400);
+    }
+    const declared = Number(c.req.header('content-length') ?? Number.NaN);
+    if (Number.isFinite(declared) && declared > MAX_UPLOAD_BYTES) {
+      return c.json({ error: 'file is too large (10 MB max)' }, 413);
+    }
+    const body = new Uint8Array(await c.req.arrayBuffer());
+    if (body.byteLength === 0) return c.json({ error: 'empty file' }, 400);
+    if (body.byteLength > MAX_UPLOAD_BYTES) return c.json({ error: 'file is too large (10 MB max)' }, 413);
+    try {
+      return c.json(await files.upload(fileName, contentType, body));
+    } catch (error) {
+      console.error('file upload failed', error);
+      return c.json({ error: 'file storage did not accept the upload' }, 502);
+    }
+  });
+
+  app.get('/api/files/download', auth, async (c) => {
+    if (!files) return c.json({ error: 'file storage is not configured' }, 503);
+    const key = c.req.query('key') ?? '';
+    if (!isValidKey(key)) return c.json({ error: 'invalid key' }, 400);
+    try {
+      const file = await files.fetchObject(key);
+      return c.body(file.body, 200, { 'content-type': file.contentType });
+    } catch (error) {
+      console.error('file download failed', error);
+      return c.json({ error: 'file storage did not return the file' }, 502);
+    }
+  });
+
   app.post('/api/files/sign', auth, async (c) => {
     if (!files) return c.json({ error: 'file storage is not configured' }, 503);
     const body = await c.req.json().catch(() => null);
-
-    if (body?.action === 'put') {
-      const fileName = typeof body.fileName === 'string' ? body.fileName : '';
-      const contentType = typeof body.contentType === 'string' ? body.contentType : '';
-      if (!fileName) return c.json({ error: 'fileName is required' }, 400);
-      if (!(ALLOWED_CONTENT_TYPES as readonly string[]).includes(contentType)) {
-        return c.json({ error: `contentType must be one of: ${ALLOWED_CONTENT_TYPES.join(', ')}` }, 400);
-      }
-      return c.json(await files.signUpload(fileName, contentType));
-    }
 
     if (body?.action === 'get') {
       const key = typeof body.key === 'string' ? body.key : '';
@@ -97,7 +126,7 @@ export function createApp({ db, env, files }: AppDeps) {
       return c.json(await files.signDownload(key));
     }
 
-    return c.json({ error: 'action must be put or get' }, 400);
+    return c.json({ error: 'action must be get' }, 400);
   });
 
   return app;

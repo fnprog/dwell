@@ -612,12 +612,14 @@ function RoomSheet({ onDone }: { onDone: (message: string) => void }) {
   const [leaseId, setLeaseId] = useState(data?.leases[0]?.id ?? '');
   const [name, setName] = useState('');
   const [price, setPrice] = useState('');
-  const [weight, setWeight] = useState('1');
+  const [weight, setWeight] = useState('100');
+  // The picker can mount before data lands; fall back to the first lease until then.
+  const selectedLeaseId = leaseId || data?.leases[0]?.id || '';
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     const saved = await run(() =>
-      actions.saveUnit(leaseId, {
+      actions.saveUnit(selectedLeaseId, {
         name,
         targetPrice: parseMoneyField(price),
         unfurnishedBaseline: null,
@@ -651,7 +653,7 @@ function RoomSheet({ onDone }: { onDone: (message: string) => void }) {
           {data.leases.map((lease) => {
             const site = data.sites.find((s) => s.id === lease.siteId);
             const landlord = data.landlords.find((l) => l.id === lease.landlordId);
-            const selected = leaseId === lease.id;
+            const selected = selectedLeaseId === lease.id;
             return (
               <button
                 key={lease.id}
@@ -706,7 +708,7 @@ function RoomSheet({ onDone }: { onDone: (message: string) => void }) {
           />
         </div>
         <div className={FIELD}>
-          <Label htmlFor="room-weight">Rent share</Label>
+          <Label htmlFor="room-weight">Share of the landlord's rent</Label>
           <Input
             id="room-weight"
             type="number"
@@ -715,6 +717,9 @@ function RoomSheet({ onDone }: { onDone: (message: string) => void }) {
             value={weight}
             onChange={(event) => setWeight(event.target.value)}
           />
+          <span className="text-xs font-normal text-mu">
+            100 means a normal share, so rooms with the same number split the rent equally. Give a bigger room a bigger number.
+          </span>
         </div>
       </div>
       <FormError message={error} />

@@ -7,11 +7,11 @@ import { Hono } from 'hono';
 import { createApp } from './app';
 import { createDb } from './db';
 import { loadEnv } from './env';
-import { createFileSigner } from './files';
+import { createFileStorage } from './files';
 
 const env = loadEnv();
 const handle = await createDb({ url: env.databaseUrl, dataDir: env.databaseUrl ? undefined : env.devDataDir });
-const files = env.r2 ? createFileSigner(env.r2) : null;
+const files = env.r2 ? createFileStorage(env.r2) : null;
 const api = createApp({ db: handle.db, env, files });
 
 const root = new Hono();

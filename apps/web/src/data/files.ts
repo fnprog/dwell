@@ -5,14 +5,18 @@ const ALLOWED_PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/hei
 const urlCache = new Map<string, { url: string; expiresAt: number }>();
 const pendingUrls = new Map<string, Promise<string>>();
 
-async function sign(body: Record<string, string>): Promise<Record<string, unknown>> {
+async function authHeaders(extra: Record<string, string> = {}): Promise<Record<string, string>> {
   const session = await engine.getSession();
   if (!session) throw new UserError('Sign in again before using pictures.');
+  return { authorization: `Bearer ${session.token}`, ...extra };
+}
+
+async function sign(body: Record<string, string>): Promise<Record<string, unknown>> {
   let response: Response;
   try {
     response = await fetch('/api/files/sign', {
       method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${session.token}` },
+      headers: await authHeaders({ 'content-type': 'application/json' }),
       body: JSON.stringify(body),
     });
   } catch {
@@ -31,20 +35,24 @@ export async function uploadPhoto(file: File): Promise<string> {
   if (!(ALLOWED_PHOTO_TYPES as readonly string[]).includes(type)) {
     throw new UserError('Pictures must be JPEG, PNG, WebP or HEIC.');
   }
-  const signed = await sign({
-    action: 'put',
-    fileName: file.name || `photo.${type.split('/')[1] === 'jpeg' ? 'jpg' : type.split('/')[1]}`,
-    contentType: type,
-  });
-  const { key, url } = signed as { key: string; url: string };
+  const fileName = file.name || `photo.${type.split('/')[1] === 'jpeg' ? 'jpg' : type.split('/')[1]}`;
   let uploaded: Response;
   try {
-    uploaded = await fetch(url, { method: 'PUT', headers: { 'content-type': type }, body: file });
+    // Through the API, not straight to storage: a browser PUT to R2 dies on its CORS
+    // preflight (403) unless the bucket has a CORS policy.
+    uploaded = await fetch(`/api/files/upload?fileName=${encodeURIComponent(fileName)}`, {
+      method: 'PUT',
+      headers: await authHeaders({ 'content-type': type }),
+      body: file,
+    });
   } catch {
     throw new UserError('The picture did not upload. Check your connection and try again.');
   }
-  if (!uploaded.ok) throw new UserError('The picture did not upload. Please try again.');
-  return key;
+  const payload = (await uploaded.json().catch(() => ({}))) as Record<string, unknown>;
+  if (!uploaded.ok) {
+    throw new UserError(typeof payload.error === 'string' ? payload.error : 'The picture did not upload. Please try again.');
+  }
+  return String(payload.key);
 }
 
 /** A short-lived URL for showing or embedding a stored file. */
@@ -77,7 +85,10 @@ export interface SheetPhoto {
 /** Fetch a photo and turn it into a JPEG the PDF can embed, whatever the upload format was. */
 export async function sheetPhoto(key: string): Promise<SheetPhoto | null> {
   try {
-    const response = await fetch(await fileUrl(key));
+    // Through the API: reading a presigned URL with fetch needs bucket CORS too.
+    const response = await fetch(`/api/files/download?key=${encodeURIComponent(key)}`, {
+      headers: await authHeaders(),
+    });
     if (!response.ok) return null;
     const bitmap = await createImageBitmap(await response.blob());
     const scale = Math.min(1, 480 / Math.max(bitmap.width, bitmap.height));

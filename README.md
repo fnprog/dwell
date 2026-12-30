@@ -31,7 +31,7 @@ With no `DATABASE_URL`, development uses an embedded PostgreSQL stored in `apps/
 | `JWT_SECRET` | yes | At least 32 characters. |
 | `WEB_DIST` | no | Folder with the built web app; the Docker image sets it. |
 | `CORS_ORIGIN` | no | Only if the web app is served from another origin. |
-| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` | for uploads | Without them, `/api/files/sign` returns 503. |
+| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` | for uploads | Without them, `/api/files/*` returns 503. Uploads and downloads are proxied through the API, so no bucket CORS policy is needed. |
 
 Create accounts on the server with the same `user:create` command, with `DATABASE_URL` set.
 
